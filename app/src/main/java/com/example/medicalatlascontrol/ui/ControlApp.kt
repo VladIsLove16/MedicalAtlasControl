@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,16 +39,16 @@ fun ControlApp(vm: ControlViewModel) {
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text("Medical Atlas Control", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        Text(if (s.connected) "ПУЛЬТ ВЕДУЩЕГО · ДЕМО" else "ПУЛЬТ ВЕДУЩЕГО", style = MaterialTheme.typography.labelSmall,
+                        Text(if (s.demo) "ПУЛЬТ ВЕДУЩЕГО · ДЕМО" else "ПУЛЬТ ВЕДУЩЕГО", style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary)
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (s.connected) "● Демо-подключение" else "○ Нет подключения",
+                    Text(when { s.busy -> "Обмен данными…"; s.connected && s.demo -> "● Демо-подключение"; s.connected -> "● " + s.roomName; else -> "○ Нет подключения" },
                         color = if (s.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    if (s.connected) TextButton(onClick = vm::disconnect) { Text("Разорвать") }
-                    else if (s.screen != Screen.Connect) TextButton(onClick = { vm.navigate(Screen.Connect) }) { Text("Подключить") }
+                    if (s.connected) TextButton(onClick = vm::disconnect, enabled = !s.busy) { Text("Разорвать") }
+                    else if (s.screen != Screen.Connect) TextButton(onClick = vm::disconnect, enabled = !s.busy) { Text("Выбрать комнату") }
                 }
                 HorizontalDivider()
             }
@@ -79,7 +80,7 @@ fun ControlApp(vm: ControlViewModel) {
     }
     s.pending?.let { event ->
         AlertDialog(onDismissRequest = vm::cancel, title = { Text(event.title) },
-            text = { Text("Подтвердить учебную команду в демонстрационном режиме?") },
+            text = { Text(if (s.demo) "Подтвердить учебную команду в демонстрационном режиме?" else "Отправить учебную команду в комнату «" + s.roomName + "»?") },
             confirmButton = { Button(onClick = vm::confirm) { Text("Подтвердить") } },
             dismissButton = { TextButton(onClick = vm::cancel) { Text("Отмена") } })
     }
@@ -116,7 +117,7 @@ private fun Connect(s: ControlState, vm: ControlViewModel) {
         Text(if (s.discovery.searching) "Поиск в локальной сети" else "Поиск остановлен",
             color = MaterialTheme.colorScheme.secondary, modifier = Modifier.weight(1f))
         if (s.discovery.searching) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        TextButton(onClick = vm::refreshRooms) { Text("Обновить") }
+        TextButton(onClick = vm::refreshRooms, enabled = !s.busy) { Text("Обновить") }
     }
     if (s.discovery.rooms.isEmpty()) Panel {
         Text("Комнаты пока не найдены", fontWeight = FontWeight.Bold)
@@ -128,18 +129,27 @@ private fun Connect(s: ControlState, vm: ControlViewModel) {
             Text("●  " + room.name, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Text("Учебная станция Medical Atlas", style = MaterialTheme.typography.bodySmall)
             Button(onClick = { vm.chooseRoom(room.name) }, modifier = Modifier.fillMaxWidth(),
-                enabled = s.discovery.resolving == null) {
+                enabled = s.discovery.resolving == null && !s.busy) {
                 Text(if (s.discovery.resolving == room.name) "Определение адреса…" else "Выбрать комнату")
             }
         }
     }
     s.discovery.error?.let { Banner(it, true) }
     s.endpoint?.let { endpoint ->
+        var code by remember(endpoint) { mutableStateOf("") }
         Panel {
             Text("Выбрано: " + endpoint.name, fontWeight = FontWeight.Bold)
-            Text("Адрес станции определён.")
-            Text("Передача команд станет доступна после подключения сетевого модуля Unity.",
-                style = MaterialTheme.typography.bodySmall)
+            Text("Введите код, показанный на экране учебной станции.")
+            OutlinedTextField(code, { code = it.filter { ch -> ch in '0'..'9' }.take(6) },
+                label = { Text("Код комнаты") }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                enabled = !s.busy, modifier = Modifier.fillMaxWidth())
+            Button(onClick = { vm.pair(code); code = "" }, enabled = !s.busy &&
+                s.discovery.resolving == null && code.length == 6, modifier = Modifier.fillMaxWidth()) {
+                Text(if (s.busy) "Подключение…" else "Подключиться")
+            }
+            Text("Используйте только доверенную учебную сеть.", style = MaterialTheme.typography.bodySmall)
         }
     }
     TextButton(onClick = { advanced = !advanced }, modifier = Modifier.fillMaxWidth()) {
@@ -152,12 +162,12 @@ private fun Connect(s: ControlState, vm: ControlViewModel) {
         OutlinedTextField(s.port, vm::setPort, label = { Text("Порт") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedButton(onClick = vm::useManualAddress, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = vm::useManualAddress, enabled = !s.busy && s.discovery.resolving == null, modifier = Modifier.fillMaxWidth()) {
             Text("Использовать адрес")
         }
     }
     HorizontalDivider()
-    OutlinedButton(onClick = vm::connectDemo, modifier = Modifier.fillMaxWidth()) { Text("Попробовать без подключения") }
+    OutlinedButton(onClick = vm::connectDemo, enabled = !s.busy, modifier = Modifier.fillMaxWidth()) { Text("Попробовать без подключения") }
     Text("Демонстрационный режим: не требует компьютера, команды выполняются локально.",
         color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
 }
@@ -170,10 +180,11 @@ private fun Catalog(s: ControlState, vm: ControlViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(!s.onlyFavorites, { vm.favoritesOnly(false) }, label = { Text("Все") })
         FilterChip(s.onlyFavorites, { vm.favoritesOnly(true) }, label = { Text("Избранное") })
-        TextButton(onClick = vm::refreshDemo) { Text("Обновить") }
+        TextButton(onClick = vm::refreshCatalog, enabled = !s.busy && (s.demo || s.roomId != null)) { Text("Обновить") }
     }
-    val list = ScenarioRules.filter(demoScenarios, s.query, s.favorites, s.onlyFavorites)
-    if (list.isEmpty()) Banner("Нет подходящих сценариев.")
+    val list = ScenarioRules.filter(s.catalog, s.query, s.favorites, s.onlyFavorites)
+    if (s.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+    if (list.isEmpty() && !s.busy) Banner("Нет подходящих сценариев.")
     list.forEach { scenario ->
         Panel {
             Row(verticalAlignment = Alignment.Top) {
@@ -184,7 +195,7 @@ private fun Catalog(s: ControlState, vm: ControlViewModel) {
                 Column(Modifier.weight(1f)) {
                     Text(scenario.title, fontWeight = FontWeight.Bold)
                     Text(scenario.description, style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { vm.detail(scenario) }) { Text("Подробнее →") }
+                    OutlinedButton(onClick = { vm.detail(scenario) }, enabled = !s.busy) { Text("Подробнее →") }
                 }
                 TextButton(onClick = { vm.toggleFavorite(scenario.id) }) {
                     Text(if (scenario.id in s.favorites) "★" else "☆", fontSize = 22.sp)
@@ -206,7 +217,7 @@ private fun Detail(s: ControlState, vm: ControlViewModel) {
         Text("Доступные события", fontWeight = FontWeight.Bold)
         scenario.events.forEach { Text(it.title); HorizontalDivider() }
     }
-    Button(onClick = vm::prepare, modifier = Modifier.fillMaxWidth()) { Text("Открыть пульт") }
+    Button(onClick = vm::prepare, enabled = !s.busy, modifier = Modifier.fillMaxWidth()) { Text("Открыть пульт") }
     OutlinedButton(onClick = { vm.toggleFavorite(scenario.id) }, modifier = Modifier.fillMaxWidth()) {
         Text(if (scenario.id in s.favorites) "Убрать из избранного" else "Добавить в избранное")
     }
@@ -215,6 +226,12 @@ private fun Detail(s: ControlState, vm: ControlViewModel) {
 @Composable
 private fun Remote(s: ControlState, vm: ControlViewModel) {
     Title("Пульт ведущего", "Управление учебной симуляцией")
+    if (!s.demo && s.roomId != null) {
+        OutlinedButton(onClick = vm::refreshCatalog, enabled = !s.busy, modifier = Modifier.fillMaxWidth()) {
+            Text("Обновить состояние и связь")
+        }
+    }
+    if (s.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
     val scenario = s.active
     if (scenario == null) {
         Banner("Сначала выберите сценарий в каталоге.")
@@ -230,13 +247,13 @@ private fun Remote(s: ControlState, vm: ControlViewModel) {
             RunState.Running -> ScenarioEvent.Pause
             RunState.Paused -> ScenarioEvent.Resume
         }
-        Button(onClick = { vm.request(main) }, enabled = ScenarioRules.allowed(s.run, scenario, s.connected, main),
+        Button(onClick = { vm.request(main) }, enabled = ScenarioRules.allowed(s.run, scenario, s.connected && !s.busy, main),
             modifier = Modifier.fillMaxWidth()) { Text(main.title) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { vm.request(ScenarioEvent.Restart) }, modifier = Modifier.weight(1f),
-                enabled = ScenarioRules.allowed(s.run, scenario, s.connected, ScenarioEvent.Restart)) { Text("Перезапуск") }
+                enabled = ScenarioRules.allowed(s.run, scenario, s.connected && !s.busy, ScenarioEvent.Restart)) { Text("Перезапуск") }
             OutlinedButton(onClick = { vm.request(ScenarioEvent.Stop) }, modifier = Modifier.weight(1f),
-                enabled = ScenarioRules.allowed(s.run, scenario, s.connected, ScenarioEvent.Stop),
+                enabled = ScenarioRules.allowed(s.run, scenario, s.connected && !s.busy, ScenarioEvent.Stop),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Завершить") }
         }
     }
@@ -245,7 +262,7 @@ private fun Remote(s: ControlState, vm: ControlViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { event ->
                 FilledTonalButton(onClick = { vm.request(event) },
-                    enabled = ScenarioRules.allowed(s.run, scenario, s.connected, event),
+                    enabled = ScenarioRules.allowed(s.run, scenario, s.connected && !s.busy, event),
                     modifier = Modifier.weight(1f).heightIn(min = 70.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text(event.title) }
@@ -256,7 +273,7 @@ private fun Remote(s: ControlState, vm: ControlViewModel) {
     s.records.firstOrNull()?.let { record -> Panel {
         Text("Последняя команда", fontWeight = FontWeight.Bold)
         Text(record.event.title)
-        Text(if (record.ok) "Демо: принято" else "Демо: ошибка")
+        Text(record.resultLabel)
     } }
 }
 
@@ -272,7 +289,7 @@ private fun Journal(s: ControlState, vm: ControlViewModel) {
                 Text(r.event.title, fontWeight = FontWeight.Bold)
                 Text(r.scenario + " · " + SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(r.time)),
                     style = MaterialTheme.typography.bodySmall)
-                Text(if (r.ok) "Демо: принято" else "Демо: ошибка",
+                Text(r.resultLabel,
                     color = if (r.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                 HorizontalDivider()
             }
@@ -295,9 +312,9 @@ private fun Journal(s: ControlState, vm: ControlViewModel) {
 private fun Settings(s: ControlState, vm: ControlViewModel) {
     Title("Настройки", "Подключение и диагностика")
     Panel {
-        Text(if (s.connected) "Режим: локальная демонстрация" else "Нет подключения")
-        OutlinedButton(onClick = { vm.disconnect(); vm.navigate(Screen.Connect) }) { Text("Выбрать комнату") }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(when { s.demo -> "Режим: локальная демонстрация"; s.connected -> "Комната: " + s.roomName; else -> "Нет подключения" })
+        OutlinedButton(onClick = vm::disconnect, enabled = !s.busy) { Text("Выбрать комнату") }
+        if (s.demo) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Имитировать ошибку следующей команды", modifier = Modifier.weight(1f))
             Switch(checked = s.failNext, onCheckedChange = { vm.toggleFailure() })
         }
