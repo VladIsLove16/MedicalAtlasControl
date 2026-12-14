@@ -1,6 +1,8 @@
 package com.example.medicalatlascontrol
 
 import android.app.Application
+import android.net.Uri
+import com.example.medicalatlascontrol.data.*
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
@@ -36,6 +38,9 @@ data class ControlState(
     val active: Scenario? = null,
     val run: RunState = RunState.Ready,
     val favorites: Set<String> = emptySet(),
+    val marks: List<MarkRow> = emptyList(),
+    val cachedAt: Long? = null,
+    val offline: Boolean = false,
     val query: String = "",
     val onlyFavorites: Boolean = false,
     val records: List<CommandRecord> = emptyList(),
@@ -53,6 +58,54 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     private var closed = false
     private var foreground = false
     private var api: AtlasApi? = null
+    private val store = AtlasStore(application)
+    private val photos = PhotoFiles(application)
+    private var scope = "demo"
+
+    private fun applyLocal(snapshot: LocalSnapshot, loadNote: Boolean = true) {
+        state = state.copy(favorites = snapshot.marks.filter { it.favorite }.map { it.scenarioId }.toSet(),
+            marks = snapshot.marks, records = snapshot.records,
+            note = if (loadNote) snapshot.note else state.note, cachedAt = snapshot.meta?.updatedAt)
+    }
+    private fun local(action: () -> Unit, message: String = "") {
+        val key = scope
+        work(task = { action(); store.snapshot(key) }) { result ->
+            result.onSuccess { applyLocal(it, false); state = state.copy(notice = message) }
+                .onFailure { state = state.copy(notice = "Ошибка локального хранилища.") }
+        }
+    }
+    fun toggleReview(id: String) { val key = scope; local({ store.toggleReview(key, id) }) }
+    fun attachPhoto(id: String, uri: Uri) {
+        val key = scope
+        local({
+            val name = photos.import(uri)
+            try { photos.delete(store.photo(key, id, name)) }
+            catch (e: Exception) { photos.delete(name); throw e }
+        }, "Фото сохранено на устройстве.")
+    }
+    fun removePhoto(id: String) { val key = scope; local({ photos.delete(store.photo(key, id, null)) }) }
+    fun openCache() {
+        if (state.busy) return
+        work(task = { store.latestRemote()?.let { it.scope to store.snapshot(it.scope) } }) { result ->
+            result.onSuccess { data ->
+                if (data == null) { state = state.copy(notice = "Сохранённого сетевого каталога пока нет."); return@onSuccess }
+                scope = data.first
+                api = null
+                SyncSession.clear()
+                CatalogSyncWorker.cancel(getApplication())
+                state = state.copy(screen = Screen.Catalog, offline = true, demo = false, connected = false,
+                    roomId = null, roomName = data.second.meta?.name.orEmpty(), catalog = data.second.catalog,
+                    active = null, selected = null, run = RunState.Ready, query = "", onlyFavorites = false)
+                applyLocal(data.second)
+                syncDiscovery()
+            }.onFailure { state = state.copy(notice = "Ошибка чтения кэша.") }
+        }
+    }
+    fun syncNow() {
+        if (SyncSession.current?.scope != scope) return
+        CatalogSyncWorker.now(getApplication(), scope)
+        state = state.copy(notice = "Фоновое обновление поставлено в очередь.")
+    }
     private val roomDiscovery = RoomDiscovery(application,
         onSnapshot = { snapshot ->
             val selected = state.endpoint
@@ -136,15 +189,22 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
         }
         work(task = {
             val client = AtlasApi(endpoint, code)
-            client to client.load()
+            val data = client.load()
+            val key = "lan:" + endpoint.host + ":" + endpoint.port
+            store.saveCatalog(key, data.status.roomName, data.scenarios)
+            Triple(client, data, key to store.snapshot(key))
         }) { result ->
-            result.onSuccess { (client, data) ->
+            result.onSuccess { (client, data, localData) ->
+                scope = localData.first
+                SyncSession.current = SyncSession.Session(scope, data.status.roomId, client)
+                CatalogSyncWorker.schedule(getApplication(), scope)
                 api = client
-                state = state.copy(connected = true, demo = false, screen = Screen.Catalog,
+                state = state.copy(connected = true, demo = false, offline = false, screen = Screen.Catalog,
                     roomName = data.status.roomName, roomId = data.status.roomId, catalog = data.scenarios,
                     selected = null, active = data.scenarios.find { it.id == data.status.activeScenarioId },
                     run = data.status.state, records = emptyList(), note = "", query = "",
                     onlyFavorites = false, failNext = false, notice = "")
+                applyLocal(localData.second)
                 syncDiscovery()
             }.onFailure { error ->
                 api = null
@@ -166,23 +226,30 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     fun setPort(value: String) { if (!state.busy) state = state.copy(port = value, endpoint = null) }
     fun search(value: String) { state = state.copy(query = value) }
     fun favoritesOnly(value: Boolean) { state = state.copy(onlyFavorites = value) }
-    fun toggleFavorite(id: String) {
-        val f = state.favorites
-        state = state.copy(favorites = if (id in f) f - id else f + id)
-    }
+    fun toggleFavorite(id: String) { val key = scope; local({ store.toggleFavorite(key, id) }) }
     fun connectDemo() {
         if (state.busy) return
         api = null
-        state = state.copy(connected = true, demo = true, screen = Screen.Catalog,
-            notice = "", endpoint = null, roomId = null, roomName = "", catalog = demoScenarios,
-            active = null, selected = null, run = RunState.Ready, records = emptyList(),
-            note = "", query = "", onlyFavorites = false, failNext = false)
-        syncDiscovery()
+        SyncSession.clear()
+        CatalogSyncWorker.cancel(getApplication())
+        work(task = { store.saveCatalog("demo", "Демонстрация", demoScenarios); store.snapshot("demo") }) { result ->
+            result.onSuccess {
+                scope = "demo"
+                state = state.copy(connected = true, demo = true, offline = false, screen = Screen.Catalog,
+                    notice = "", endpoint = null, roomId = null, roomName = "", catalog = demoScenarios,
+                    active = null, selected = null, run = RunState.Ready,
+                    query = "", onlyFavorites = false, failNext = false)
+                applyLocal(it)
+                syncDiscovery()
+            }.onFailure { state = state.copy(notice = "Ошибка открытия демонстрационного каталога.") }
+        }
     }
     fun disconnect() {
         if (state.busy) return
         api = null
-        state = state.copy(connected = false, demo = false, pending = null, roomId = null,
+        SyncSession.clear()
+        CatalogSyncWorker.cancel(getApplication())
+        state = state.copy(connected = false, demo = false, offline = false, pending = null, roomId = null,
             roomName = "", endpoint = null, active = null, selected = null, run = RunState.Ready,
             catalog = emptyList(), screen = Screen.Connect, notice = "")
         syncDiscovery()
@@ -203,13 +270,19 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     fun refreshCatalog() {
         if (state.busy) return
         if (state.demo) {
-            state = state.copy(notice = "Демонстрационный каталог обновлён локально.")
+            local({ store.saveCatalog("demo", "Демонстрация", demoScenarios) }, "Демонстрационный каталог обновлён.")
             return
         }
         val client = api ?: return
         val roomId = state.roomId ?: return
-        work(task = { client.load(roomId) }) { result ->
-            result.onSuccess { data ->
+        val key = scope
+        work(task = {
+            val data = client.load(roomId)
+            store.saveCatalog(key, data.status.roomName, data.scenarios)
+            data to store.snapshot(key)
+        }) { result ->
+            result.onSuccess { (data, saved) ->
+                applyLocal(saved, false)
                 val active = data.scenarios.find { it.id == data.status.activeScenarioId }
                 val prepared = data.scenarios.find { it.id == state.active?.id }
                 state = state.copy(connected = true, catalog = data.scenarios,
@@ -238,21 +311,30 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
         if (state.demo) {
             val ok = !state.failNext
             val record = CommandRecord(event, scenario.title, System.currentTimeMillis(), ok)
-            state = state.copy(records = (listOf(record) + state.records).take(100),
-                run = if (ok) ScenarioRules.next(state.run, event) else state.run,
-                failNext = false, notice = if (ok) "Демо: команда принята локально."
+            state = state.copy(run = if (ok) ScenarioRules.next(state.run, event) else state.run,
+                failNext = false)
+            val key = scope
+            local({ store.log(key, record) }, if (ok) "Демо: команда принята локально."
                 else "Ошибка: имитация отсутствия подтверждения.")
             return
         }
         val client = api ?: return
         val roomId = state.roomId ?: return
         val previous = state.run
-        work(task = { client.command(roomId, scenario.id, event, previous) }) { result ->
-            val record = CommandRecord(event, scenario.title, System.currentTimeMillis(),
-                result.isSuccess, demo = false)
-            state = state.copy(records = (listOf(record) + state.records).take(100))
+        val key = scope
+        work(task = {
+            val reply = runCatching { client.command(roomId, scenario.id, event, previous) }
+            val record = CommandRecord(event, scenario.title, System.currentTimeMillis(), reply.isSuccess, demo = false)
+            val saved = runCatching { store.log(key, record); store.snapshot(key) }
+            reply to saved
+        }) { combined ->
+            val (result, saved) = combined.getOrElse {
+                state = state.copy(connected = false, notice = "Ошибка: результат неизвестен. Обновите состояние.")
+                return@work
+            }
+            saved.onSuccess { applyLocal(it, false) }
             result.onSuccess { ack ->
-                state = state.copy(run = ack.state, notice = "Команда подтверждена Unity.")
+                state = state.copy(run = ack.state, notice = if (saved.isSuccess) "Команда подтверждена Unity." else "Команда подтверждена Unity, но запись журнала не сохранена.")
             }.onFailure { error ->
                 state = state.copy(connected = false,
                     notice = "Ошибка: " + errorText(error) +
@@ -262,6 +344,6 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     }
     fun toggleFailure() { if (state.demo) state = state.copy(failNext = !state.failNext) }
     fun note(value: String) { state = state.copy(note = value.take(2048)) }
-    fun saveNote() { state = state.copy(notice = "Заметка сохранена в текущем сеансе.") }
-    fun clearJournal() { state = state.copy(records = emptyList(), notice = "Журнал очищен.") }
+    fun saveNote() { val key = scope; val text = state.note; local({ store.note(key, text) }, "Заметка сохранена.") }
+    fun clearJournal() { val key = scope; local({ store.clear(key) }, "Журнал очищен.") }
 }

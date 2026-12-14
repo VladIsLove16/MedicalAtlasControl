@@ -1,6 +1,16 @@
 package com.example.medicalatlascontrol.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import android.graphics.BitmapFactory
+import com.example.medicalatlascontrol.data.PhotoFiles
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -44,7 +54,7 @@ fun ControlApp(vm: ControlViewModel) {
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(when { s.busy -> "Обмен данными…"; s.connected && s.demo -> "● Демо-подключение"; s.connected -> "● " + s.roomName; else -> "○ Нет подключения" },
+                    Text(when { s.busy -> "Обмен данными…"; s.connected && s.demo -> "● Демо-подключение"; s.connected -> "● " + s.roomName; s.offline -> "○ Офлайн-каталог"; else -> "○ Нет подключения" },
                         color = if (s.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     if (s.connected) TextButton(onClick = vm::disconnect, enabled = !s.busy) { Text("Разорвать") }
@@ -167,6 +177,7 @@ private fun Connect(s: ControlState, vm: ControlViewModel) {
         }
     }
     HorizontalDivider()
+    OutlinedButton(onClick = vm::openCache, enabled = !s.busy, modifier = Modifier.fillMaxWidth()) { Text("Открыть сохранённый каталог") }
     OutlinedButton(onClick = vm::connectDemo, enabled = !s.busy, modifier = Modifier.fillMaxWidth()) { Text("Попробовать без подключения") }
     Text("Демонстрационный режим: не требует компьютера, команды выполняются локально.",
         color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
@@ -175,6 +186,8 @@ private fun Connect(s: ControlState, vm: ControlViewModel) {
 @Composable
 private fun Catalog(s: ControlState, vm: ControlViewModel) {
     Title("Каталог сценариев", "Выберите учебный сценарий.")
+    if (s.offline || !s.connected) Banner("Сохранённые данные. Управление без подключения недоступно.")
+    s.cachedAt?.let { Text("Обновлено: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(it)), style = MaterialTheme.typography.bodySmall) }
     OutlinedTextField(s.query, vm::search, label = { Text("Поиск сценариев") },
         singleLine = true, modifier = Modifier.fillMaxWidth())
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -195,9 +208,10 @@ private fun Catalog(s: ControlState, vm: ControlViewModel) {
                 Column(Modifier.weight(1f)) {
                     Text(scenario.title, fontWeight = FontWeight.Bold)
                     Text(scenario.description, style = MaterialTheme.typography.bodySmall)
+                    if (s.marks.any { it.scenarioId == scenario.id && it.needsReview }) Text("Требует проверки", color = MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick = { vm.detail(scenario) }, enabled = !s.busy) { Text("Подробнее →") }
                 }
-                TextButton(onClick = { vm.toggleFavorite(scenario.id) }) {
+                TextButton(onClick = { vm.toggleFavorite(scenario.id) }, enabled = !s.busy) {
                     Text(if (scenario.id in s.favorites) "★" else "☆", fontSize = 22.sp)
                 }
             }
@@ -218,9 +232,47 @@ private fun Detail(s: ControlState, vm: ControlViewModel) {
         scenario.events.forEach { Text(it.title); HorizontalDivider() }
     }
     Button(onClick = vm::prepare, enabled = !s.busy, modifier = Modifier.fillMaxWidth()) { Text("Открыть пульт") }
-    OutlinedButton(onClick = { vm.toggleFavorite(scenario.id) }, modifier = Modifier.fillMaxWidth()) {
+    OutlinedButton(onClick = { vm.toggleFavorite(scenario.id) }, enabled = !s.busy, modifier = Modifier.fillMaxWidth()) {
         Text(if (scenario.id in s.favorites) "Убрать из избранного" else "Добавить в избранное")
     }
+    val mark = s.marks.find { it.scenarioId == scenario.id }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.attachPhoto(scenario.id, uri)
+    }
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Требует проверки", modifier = Modifier.weight(1f))
+            Switch(checked = mark?.needsReview == true, enabled = !s.busy,
+                onCheckedChange = { vm.toggleReview(scenario.id) })
+        }
+        if (mark?.needsReview == true) {
+            Text("Фото замечания (без данных пациента)", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { picker.launch(arrayOf("image/*")) }, enabled = !s.busy) { Text("Прикрепить фото") }
+        }
+        mark?.photo?.let { name ->
+            LocalPhoto(name)
+            TextButton(onClick = { vm.removePhoto(scenario.id) }, enabled = !s.busy) { Text("Удалить фото") }
+        }
+    }
+}
+
+@Composable
+private fun LocalPhoto(name: String) {
+    val context = LocalContext.current
+    val bitmap by produceState<android.graphics.Bitmap?>(null, name) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val path = PhotoFiles(context).file(name).path
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(path, bounds)
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1024) sample *= 2
+                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+            }.getOrNull()
+        }
+    }
+    bitmap?.let { Image(it.asImageBitmap(), contentDescription = "Прикреплённое фото",
+        modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp), contentScale = ContentScale.Fit) }
 }
 
 @Composable
@@ -280,10 +332,10 @@ private fun Remote(s: ControlState, vm: ControlViewModel) {
 @Composable
 private fun Journal(s: ControlState, vm: ControlViewModel) {
     var clear by remember { mutableStateOf(false) }
-    Title("Журнал", "История команд текущего сеанса")
+    Title("Журнал", "Локальная история команд комнаты")
     if (s.records.isEmpty()) Banner("Команд пока нет.")
     else {
-        TextButton(onClick = { clear = true }) { Text("Очистить журнал") }
+        TextButton(onClick = { clear = true }, enabled = !s.busy) { Text("Очистить журнал") }
         Panel {
             s.records.forEach { r ->
                 Text(r.event.title, fontWeight = FontWeight.Bold)
@@ -299,11 +351,11 @@ private fun Journal(s: ControlState, vm: ControlViewModel) {
         Text("Заметка о занятии", fontWeight = FontWeight.Bold)
         OutlinedTextField(s.note, vm::note, modifier = Modifier.fillMaxWidth(),
             label = { Text("Без персональных данных") }, minLines = 2)
-        Button(onClick = vm::saveNote) { Text("Сохранить") }
-        Text("Локальная БД и прикрепление фото будут подключены отдельно.", style = MaterialTheme.typography.bodySmall)
+        Button(onClick = vm::saveNote, enabled = !s.busy) { Text("Сохранить") }
+        Text("Заметка хранится локально. Фото прикрепляются к карточке сценария.", style = MaterialTheme.typography.bodySmall)
     }
     if (clear) AlertDialog(onDismissRequest = { clear = false }, title = { Text("Очистить журнал?") },
-        text = { Text("Записи текущего сеанса будут удалены.") },
+        text = { Text("Локальные записи этой комнаты будут удалены.") },
         confirmButton = { Button(onClick = { vm.clearJournal(); clear = false }) { Text("Очистить") } },
         dismissButton = { TextButton(onClick = { clear = false }) { Text("Отмена") } })
 }
@@ -314,6 +366,10 @@ private fun Settings(s: ControlState, vm: ControlViewModel) {
     Panel {
         Text(when { s.demo -> "Режим: локальная демонстрация"; s.connected -> "Комната: " + s.roomName; else -> "Нет подключения" })
         OutlinedButton(onClick = vm::disconnect, enabled = !s.busy) { Text("Выбрать комнату") }
+        if (!s.demo && s.roomId != null) {
+            OutlinedButton(onClick = vm::syncNow, enabled = !s.busy) { Text("Фоновая синхронизация сейчас") }
+            Text("Автообновление каждые 15 минут или позже, пока действует сопряжение в памяти.", style = MaterialTheme.typography.bodySmall)
+        }
         if (s.demo) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Имитировать ошибку следующей команды", modifier = Modifier.weight(1f))
             Switch(checked = s.failNext, onCheckedChange = { vm.toggleFailure() })
