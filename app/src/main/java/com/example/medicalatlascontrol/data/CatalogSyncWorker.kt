@@ -56,11 +56,12 @@ class CatalogSyncWorker(context: Context, params: WorkerParameters) : Worker(con
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC,
                 ExistingPeriodicWorkPolicy.UPDATE, request)
         }
-        fun now(context: Context, scope: String) {
+        fun now(context: Context, scope: String): java.util.UUID {
             val request = OneTimeWorkRequestBuilder<CatalogSyncWorker>()
                 .setInputData(workDataOf("scope" to scope)).setConstraints(constraints())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
-            WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, request)
+            WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, request)
+            return request.id
         }
         fun cancel(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)

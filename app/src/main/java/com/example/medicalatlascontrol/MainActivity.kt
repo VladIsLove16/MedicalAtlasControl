@@ -22,6 +22,15 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+    override fun onRestart() { super.onRestart(); Log.d(TAG, "onRestart") }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        Log.d(TAG, "onSaveInstanceState")
+    }
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        super.onRestoreInstanceState(savedInstanceState)
+        Log.d(TAG, "onRestoreInstanceState")
+    }
     override fun onStart() { super.onStart(); Log.d(TAG, "onStart"); vm.setForeground(true) }
     override fun onResume() { super.onResume(); Log.d(TAG, "onResume") }
     override fun onPause() { Log.d(TAG, "onPause"); super.onPause() }

@@ -5,6 +5,10 @@ import android.net.Uri
 import com.example.medicalatlascontrol.data.*
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
+import androidx.lifecycle.Observer
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -61,6 +65,28 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     private val store = AtlasStore(application)
     private val photos = PhotoFiles(application)
     private var scope = "demo"
+    private val workManager = WorkManager.getInstance(application)
+    private val syncInfo = workManager.getWorkInfosForUniqueWorkLiveData(CatalogSyncWorker.NOW)
+    private var observedSyncId: java.util.UUID? = null
+    private val syncObserver = Observer<List<WorkInfo>> { infos ->
+        val completed = infos?.firstOrNull { it.id == observedSyncId && it.state.isFinished }
+        if (completed != null) {
+            observedSyncId = null
+            val key = scope
+            if (completed.state == WorkInfo.State.SUCCEEDED && SyncSession.current?.scope == key) {
+                worker.execute {
+                    val saved = runCatching { store.snapshot(key) }
+                    main.post {
+                        if (!closed && scope == key && !state.busy) saved.onSuccess {
+                            state = state.copy(cachedAt = it.meta?.updatedAt,
+                                notice = "Фоновая задача завершена. Кэш прочитан.")
+                        }
+                    }
+                }
+            }
+        }
+    }
+    init { syncInfo.observeForever(syncObserver) }
     private var pendingPhoto: Triple<String, String, Uri>? = null
 
     private fun applyLocal(snapshot: LocalSnapshot, loadNote: Boolean = true) {
@@ -105,7 +131,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     }
     fun syncNow() {
         if (SyncSession.current?.scope != scope) return
-        CatalogSyncWorker.now(getApplication(), scope)
+        observedSyncId = CatalogSyncWorker.now(getApplication(), scope)
         state = state.copy(notice = "Фоновое обновление поставлено в очередь.")
     }
     private val roomDiscovery = RoomDiscovery(application,
@@ -134,6 +160,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     }
     fun navigate(screen: Screen) {
         if (state.busy && screen == Screen.Connect) return
+        Log.d("AtlasNavigation", state.screen.name + " -> " + screen.name)
         state = state.copy(screen = screen, notice = if (!state.connected && state.roomId != null)
             state.notice else "", pending = null)
         syncDiscovery()
@@ -190,6 +217,10 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     fun pair(code: String) {
         val endpoint = state.endpoint ?: return
         if (state.busy || state.discovery.resolving != null || state.screen != Screen.Connect) return
+        if ((getApplication<Application>().applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+            state = state.copy(notice = "Ошибка: локальный HTTP разрешён только в отладочной сборке.")
+            return
+        }
         if (code.length != 6 || code.any { it !in '0'..'9' }) {
             state = state.copy(notice = "Ошибка: введите шесть цифр кода комнаты.")
             return
@@ -222,6 +253,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() {
         closed = true
+        syncInfo.removeObserver(syncObserver)
         api = null
         roomDiscovery.close()
         worker.shutdownNow()

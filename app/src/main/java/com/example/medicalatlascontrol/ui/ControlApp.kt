@@ -131,6 +131,9 @@ private fun Banner(text: String, error: Boolean = false) {
 private fun Connect(s: ControlState, vm: ControlViewModel) {
     var advanced by remember { mutableStateOf(false) }
     Title("Доступные комнаты", "Выберите учебную станцию в локальной сети.")
+    if ((LocalContext.current.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+        Banner("В этой сборке доступен демонстрационный и офлайн-режим. Сетевой режим предназначен для отладочного стенда.")
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(if (s.discovery.searching) "Поиск в локальной сети" else "Поиск остановлен",
             color = MaterialTheme.colorScheme.secondary, modifier = Modifier.weight(1f))
