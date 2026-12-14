@@ -38,7 +38,7 @@ fun ControlApp(vm: ControlViewModel) {
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text("Medical Atlas Control", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        Text("ПУЛЬТ ВЕДУЩЕГО · ДЕМО", style = MaterialTheme.typography.labelSmall,
+                        Text(if (s.connected) "ПУЛЬТ ВЕДУЩЕГО · ДЕМО" else "ПУЛЬТ ВЕДУЩЕГО", style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary)
                     }
                 }
@@ -110,16 +110,56 @@ private fun Banner(text: String, error: Boolean = false) {
 
 @Composable
 private fun Connect(s: ControlState, vm: ControlViewModel) {
-    Title("Подключение к атласу", "Укажите адрес компьютера и порт.")
-    Panel {
+    var advanced by remember { mutableStateOf(false) }
+    Title("Доступные комнаты", "Выберите учебную станцию в локальной сети.")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(if (s.discovery.searching) "Поиск в локальной сети" else "Поиск остановлен",
+            color = MaterialTheme.colorScheme.secondary, modifier = Modifier.weight(1f))
+        if (s.discovery.searching) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        TextButton(onClick = vm::refreshRooms) { Text("Обновить") }
+    }
+    if (s.discovery.rooms.isEmpty()) Panel {
+        Text("Комнаты пока не найдены", fontWeight = FontWeight.Bold)
+        Text("Запустите Medical Atlas на компьютере. Телефон и компьютер должны быть в одной локальной сети.",
+            style = MaterialTheme.typography.bodyMedium)
+    }
+    s.discovery.rooms.forEach { room ->
+        Panel {
+            Text("●  " + room.name, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text("Учебная станция Medical Atlas", style = MaterialTheme.typography.bodySmall)
+            Button(onClick = { vm.chooseRoom(room.name) }, modifier = Modifier.fillMaxWidth(),
+                enabled = s.discovery.resolving == null) {
+                Text(if (s.discovery.resolving == room.name) "Определение адреса…" else "Выбрать комнату")
+            }
+        }
+    }
+    s.discovery.error?.let { Banner(it, true) }
+    s.endpoint?.let { endpoint ->
+        Panel {
+            Text("Выбрано: " + endpoint.name, fontWeight = FontWeight.Bold)
+            Text("Адрес станции определён.")
+            Text("Передача команд станет доступна после подключения сетевого модуля Unity.",
+                style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    TextButton(onClick = { advanced = !advanced }, modifier = Modifier.fillMaxWidth()) {
+        Text(if (advanced) "Скрыть ручное подключение" else "Расширенные настройки")
+    }
+    if (advanced) Panel {
+        Text("Ручное подключение", fontWeight = FontWeight.Bold)
         OutlinedTextField(s.ip, vm::setIp, label = { Text("IP-адрес") },
             singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(s.port, vm::setPort, label = { Text("Порт") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true, modifier = Modifier.fillMaxWidth())
-        Button(onClick = vm::connectDemo, modifier = Modifier.fillMaxWidth()) { Text("Демо-подключение") }
+        OutlinedButton(onClick = vm::useManualAddress, modifier = Modifier.fillMaxWidth()) {
+            Text("Использовать адрес")
+        }
     }
-    Banner("Демонстрационный режим: команды обрабатываются локально. Реальная связь с Unity ещё не подключена.")
+    HorizontalDivider()
+    OutlinedButton(onClick = vm::connectDemo, modifier = Modifier.fillMaxWidth()) { Text("Попробовать без подключения") }
+    Text("Демонстрационный режим: не требует компьютера, команды выполняются локально.",
+        color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
@@ -255,8 +295,8 @@ private fun Journal(s: ControlState, vm: ControlViewModel) {
 private fun Settings(s: ControlState, vm: ControlViewModel) {
     Title("Настройки", "Подключение и диагностика")
     Panel {
-        Text("Адрес: " + s.ip + ":" + s.port)
-        OutlinedButton(onClick = { vm.disconnect(); vm.navigate(Screen.Connect) }) { Text("Изменить подключение") }
+        Text(if (s.connected) "Режим: локальная демонстрация" else "Нет подключения")
+        OutlinedButton(onClick = { vm.disconnect(); vm.navigate(Screen.Connect) }) { Text("Выбрать комнату") }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Имитировать ошибку следующей команды", modifier = Modifier.weight(1f))
             Switch(checked = s.failNext, onCheckedChange = { vm.toggleFailure() })
