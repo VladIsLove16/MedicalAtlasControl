@@ -7,7 +7,8 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 git rev-parse HEAD | Set-Content -Encoding UTF8 (Join-Path $out "commit.txt")
 git status --short | Set-Content -Encoding UTF8 (Join-Path $out "git-status.txt")
 function Run-Gradle([string[]]$Tasks, [string]$Log) {
-    # Tee-Object preserves the Gradle process exit code in LASTEXITCODE.
+    # Native tools may send ordinary progress to stderr; use the actual exit code.
+    $ErrorActionPreference = "Continue"
     & (Join-Path $root "gradlew.bat") @Tasks --console=plain 2>&1 |
         Tee-Object -FilePath (Join-Path $out $Log) | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "Gradle failed; see $out/$Log" }

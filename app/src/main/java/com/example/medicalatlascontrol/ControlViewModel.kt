@@ -73,7 +73,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
         if (completed != null) {
             observedSyncId = null
             val key = scope
-            if (completed.state == WorkInfo.State.SUCCEEDED && SyncSession.current?.scope == key) {
+            if (completed.state == WorkInfo.State.SUCCEEDED && completed.outputData.getBoolean("updated", false) && SyncSession.current?.scope == key) {
                 worker.execute {
                     val saved = runCatching { store.snapshot(key) }
                     main.post {
@@ -83,6 +83,8 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
                         }
                     }
                 }
+            } else if (!state.busy && SyncSession.current?.scope == key) {
+                state = state.copy(notice = "Ошибка: фоновое обновление не выполнено. Сохранённый каталог не удалён.")
             }
         }
     }

@@ -23,25 +23,27 @@ class CatalogSyncWorker(context: Context, params: WorkerParameters) : Worker(con
     override fun doWork(): Result {
         val session = SyncSession.current ?: run {
             Log.i("AtlasSync", "Skipped: pair again after process restart")
-            return Result.success()
+            return Result.failure(workDataOf("reason" to "pairing_required"))
         }
-        if (inputData.getString("scope") != session.scope) return Result.success()
+        if (inputData.getString("scope") != session.scope) return Result.failure(workDataOf("reason" to "scope_changed"))
         return try {
             val result = session.api.load(session.roomId)
-            if (!isStopped) SyncSession.saveIfCurrent(session) {
+            val saved = !isStopped && SyncSession.saveIfCurrent(session) {
                 AtlasStore(applicationContext).saveCatalog(session.scope, result.status.roomName, result.scenarios)
             }
-            Log.i("AtlasSync", "Catalog refresh completed")
-            Result.success()
+            if (saved) {
+                Log.i("AtlasSync", "Catalog refresh completed")
+                Result.success(workDataOf("updated" to true))
+            } else Result.failure(workDataOf("reason" to "session_changed"))
         } catch (e: AtlasHttpError) {
             Log.w("AtlasSync", "HTTP " + e.code)
-            if (e.code >= 500 || e.code == 429) Result.retry() else Result.success()
+            if (e.code >= 500 || e.code == 429) Result.retry() else Result.failure(workDataOf("reason" to "http_" + e.code))
         } catch (e: IOException) {
             Log.w("AtlasSync", "Network error; retry scheduled")
             Result.retry()
         } catch (_: Exception) {
             Log.w("AtlasSync", "Incompatible station; pair again")
-            Result.success()
+            Result.failure(workDataOf("reason" to "incompatible_station"))
         }
     }
     companion object {
