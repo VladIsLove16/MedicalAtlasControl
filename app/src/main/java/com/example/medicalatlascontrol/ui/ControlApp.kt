@@ -13,6 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,7 +39,7 @@ import java.util.Locale
 @Composable
 fun ControlApp(vm: ControlViewModel) {
     val s = vm.state
-    BackHandler(s.screen != Screen.Connect && s.screen != Screen.Catalog) { vm.navigate(Screen.Catalog) }
+    BackHandler(s.screen != Screen.Connect && s.screen != Screen.Catalog) { vm.navigate(if (s.screen == Screen.Performance) Screen.Settings else Screen.Catalog) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { Surface(color = MaterialTheme.colorScheme.background) {
@@ -74,17 +77,22 @@ fun ControlApp(vm: ControlViewModel) {
         }
     ) { padding ->
         key(s.screen) {
-            Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when (s.screen) {
-                    Screen.Connect -> Connect(s, vm)
-                    Screen.Catalog -> Catalog(s, vm)
-                    Screen.Detail -> Detail(s, vm)
-                    Screen.Remote -> Remote(s, vm)
-                    Screen.Journal -> Journal(s, vm)
-                    Screen.Settings -> Settings(s, vm)
+            val modifier = Modifier.padding(padding).fillMaxSize()
+            when (s.screen) {
+                Screen.Catalog -> Catalog(s, vm, modifier)
+                Screen.Journal -> Journal(s, vm, modifier)
+                Screen.Performance -> PerformanceScreen(modifier)
+                else -> Column(modifier.verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    when (s.screen) {
+                        Screen.Connect -> Connect(s, vm)
+                        Screen.Detail -> Detail(s, vm)
+                        Screen.Remote -> Remote(s, vm)
+                        Screen.Settings -> Settings(s, vm)
+                        else -> Unit
+                    }
+                    if (s.notice.isNotBlank()) Banner(s.notice, s.notice.startsWith("Ошибка"))
                 }
-                if (s.notice.isNotBlank()) Banner(s.notice, s.notice.startsWith("Ошибка"))
             }
         }
     }
@@ -184,36 +192,54 @@ private fun Connect(s: ControlState, vm: ControlViewModel) {
 }
 
 @Composable
-private fun Catalog(s: ControlState, vm: ControlViewModel) {
-    Title("Каталог сценариев", "Выберите учебный сценарий.")
-    if (s.offline || !s.connected) Banner("Сохранённые данные. Управление без подключения недоступно.")
-    s.cachedAt?.let { Text("Обновлено: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(it)), style = MaterialTheme.typography.bodySmall) }
-    OutlinedTextField(s.query, vm::search, label = { Text("Поиск сценариев") },
-        singleLine = true, modifier = Modifier.fillMaxWidth())
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(!s.onlyFavorites, { vm.favoritesOnly(false) }, label = { Text("Все") })
-        FilterChip(s.onlyFavorites, { vm.favoritesOnly(true) }, label = { Text("Избранное") })
-        TextButton(onClick = vm::refreshCatalog, enabled = !s.busy && (s.demo || s.roomId != null)) { Text("Обновить") }
+private fun Catalog(s: ControlState, vm: ControlViewModel, modifier: Modifier) {
+    val list = remember(s.catalog, s.query, s.favorites, s.onlyFavorites) {
+        ScenarioRules.filter(s.catalog, s.query, s.favorites, s.onlyFavorites)
     }
-    val list = ScenarioRules.filter(s.catalog, s.query, s.favorites, s.onlyFavorites)
-    if (s.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-    if (list.isEmpty() && !s.busy) Banner("Нет подходящих сценариев.")
-    list.forEach { scenario ->
-        Panel {
-            Row(verticalAlignment = Alignment.Top) {
-                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
-                    Text(scenario.icon, fontSize = 24.sp, modifier = Modifier.padding(10.dp))
+    val reviews = remember(s.marks) { s.marks.filter { it.needsReview }.map { it.scenarioId }.toSet() }
+    LazyColumn(modifier, contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item("catalog-header") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Title("Каталог сценариев", "Выберите учебный сценарий.")
+                if (s.offline || !s.connected) Banner("Сохранённые данные. Управление без подключения недоступно.")
+                s.cachedAt?.let { Text("Обновлено: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(it)),
+                    style = MaterialTheme.typography.bodySmall) }
+                OutlinedTextField(s.query, vm::search, label = { Text("Поиск сценариев") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!s.onlyFavorites, { vm.favoritesOnly(false) }, label = { Text("Все") })
+                    FilterChip(s.onlyFavorites, { vm.favoritesOnly(true) }, label = { Text("Избранное") })
+                    TextButton(onClick = vm::refreshCatalog, enabled = !s.busy && (s.demo || s.roomId != null)) { Text("Обновить") }
                 }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(scenario.title, fontWeight = FontWeight.Bold)
-                    Text(scenario.description, style = MaterialTheme.typography.bodySmall)
-                    if (s.marks.any { it.scenarioId == scenario.id && it.needsReview }) Text("Требует проверки", color = MaterialTheme.colorScheme.error)
-                    OutlinedButton(onClick = { vm.detail(scenario) }, enabled = !s.busy) { Text("Подробнее →") }
-                }
-                TextButton(onClick = { vm.toggleFavorite(scenario.id) }, enabled = !s.busy) {
-                    Text(if (scenario.id in s.favorites) "★" else "☆", fontSize = 22.sp)
-                }
+                if (s.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                if (s.notice.isNotBlank()) Banner(s.notice, s.notice.startsWith("Ошибка"))
+                if (list.isEmpty() && !s.busy) Banner("Нет подходящих сценариев.")
+            }
+        }
+        items(list, key = { "scenario:" + it.id }) { scenario ->
+            ScenarioCard(scenario, scenario.id in s.favorites, scenario.id in reviews, !s.busy,
+                onDetail = { vm.detail(scenario) }, onFavorite = { vm.toggleFavorite(scenario.id) })
+        }
+    }
+}
+
+@Composable
+internal fun ScenarioCard(scenario: Scenario, favorite: Boolean, review: Boolean, enabled: Boolean,
+                          onDetail: () -> Unit, onFavorite: () -> Unit) {
+    Panel {
+        Row(verticalAlignment = Alignment.Top) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
+                Text(scenario.icon, fontSize = 24.sp, modifier = Modifier.padding(10.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(scenario.title, fontWeight = FontWeight.Bold)
+                Text(scenario.description, style = MaterialTheme.typography.bodySmall)
+                if (review) Text("Требует проверки", color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = onDetail, enabled = enabled) { Text("Подробнее →") }
+            }
+            TextButton(onClick = onFavorite, enabled = enabled) {
+                Text(if (favorite) "★" else "☆", fontSize = 22.sp)
             }
         }
     }
@@ -330,33 +356,36 @@ private fun Remote(s: ControlState, vm: ControlViewModel) {
 }
 
 @Composable
-private fun Journal(s: ControlState, vm: ControlViewModel) {
+private fun Journal(s: ControlState, vm: ControlViewModel, modifier: Modifier) {
     var clear by remember { mutableStateOf(false) }
-    Title("Журнал", "Локальная история команд комнаты")
-    if (s.records.isEmpty()) Banner("Команд пока нет.")
-    else {
-        TextButton(onClick = { clear = true }, enabled = !s.busy) { Text("Очистить журнал") }
-        Panel {
-            s.records.forEach { r ->
+    val format = remember { SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault()) }
+    LazyColumn(modifier, contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Title("Журнал", "Локальная история команд комнаты")
+                if (s.notice.isNotBlank()) Banner(s.notice, s.notice.startsWith("Ошибка"))
+                if (s.records.isEmpty()) Banner("Команд пока нет.")
+                else TextButton(onClick = { clear = true }, enabled = !s.busy) { Text("Очистить журнал") }
+                Panel {
+                    Text("Заметка о занятии", fontWeight = FontWeight.Bold)
+                    OutlinedTextField(s.note, vm::note, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Без персональных данных") }, minLines = 2)
+                    Button(onClick = vm::saveNote, enabled = !s.busy) { Text("Сохранить") }
+                    Text("Заметка хранится локально. Фото прикрепляются к карточке сценария.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        items(s.records) { r ->
+            Panel {
                 Text(r.event.title, fontWeight = FontWeight.Bold)
-                Text(r.scenario + " · " + SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(r.time)),
-                    style = MaterialTheme.typography.bodySmall)
-                Text(r.resultLabel,
-                    color = if (r.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                HorizontalDivider()
+                Text(r.scenario + " · " + format.format(Date(r.time)), style = MaterialTheme.typography.bodySmall)
+                Text(r.resultLabel, color = if (r.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
             }
         }
     }
-    Panel {
-        Text("Заметка о занятии", fontWeight = FontWeight.Bold)
-        OutlinedTextField(s.note, vm::note, modifier = Modifier.fillMaxWidth(),
-            label = { Text("Без персональных данных") }, minLines = 2)
-        Button(onClick = vm::saveNote, enabled = !s.busy) { Text("Сохранить") }
-        Text("Заметка хранится локально. Фото прикрепляются к карточке сценария.", style = MaterialTheme.typography.bodySmall)
-    }
     if (clear) AlertDialog(onDismissRequest = { clear = false }, title = { Text("Очистить журнал?") },
         text = { Text("Локальные записи этой комнаты будут удалены.") },
-        confirmButton = { Button(onClick = { vm.clearJournal(); clear = false }) { Text("Очистить") } },
+        confirmButton = { Button(onClick = { vm.clearJournal(); clear = false }, enabled = !s.busy) { Text("Очистить") } },
         dismissButton = { TextButton(onClick = { clear = false }) { Text("Отмена") } })
 }
 
@@ -375,5 +404,8 @@ private fun Settings(s: ControlState, vm: ControlViewModel) {
             Switch(checked = s.failNext, onCheckedChange = { vm.toggleFailure() })
         }
     }
-    Banner("Версия разработки · учебная демонстрация, не медицинское изделие.")
+    if ((LocalContext.current.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+        OutlinedButton(onClick = { vm.navigate(Screen.Performance) }, enabled = !s.busy, modifier = Modifier.fillMaxWidth()) { Text("Нагрузочный тест интерфейса") }
+    }
+    Banner("Учебная демонстрация, не медицинское изделие.")
 }

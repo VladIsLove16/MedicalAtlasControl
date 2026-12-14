@@ -13,7 +13,7 @@ import com.example.medicalatlascontrol.network.*
 import com.example.medicalatlascontrol.domain.*
 import java.util.concurrent.Executors
 
-enum class Screen { Connect, Catalog, Detail, Remote, Journal, Settings }
+enum class Screen { Connect, Catalog, Detail, Remote, Journal, Settings, Performance }
 data class CommandRecord(val event: ScenarioEvent, val scenario: String, val time: Long,
                          val ok: Boolean, val demo: Boolean = true) {
     val resultLabel: String get() = if (demo) {
@@ -61,6 +61,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     private val store = AtlasStore(application)
     private val photos = PhotoFiles(application)
     private var scope = "demo"
+    private var pendingPhoto: Triple<String, String, Uri>? = null
 
     private fun applyLocal(snapshot: LocalSnapshot, loadNote: Boolean = true) {
         state = state.copy(favorites = snapshot.marks.filter { it.favorite }.map { it.scenarioId }.toSet(),
@@ -77,6 +78,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     fun toggleReview(id: String) { val key = scope; local({ store.toggleReview(key, id) }) }
     fun attachPhoto(id: String, uri: Uri) {
         val key = scope
+        if (state.busy) { pendingPhoto = Triple(key, id, uri); return }
         local({
             val name = photos.import(uri)
             try { photos.delete(store.photo(key, id, name)) }
@@ -124,7 +126,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     fun setForeground(value: Boolean) {
         foreground = value
         syncDiscovery()
-        if (value && state.connected && !state.demo && !state.busy) refreshCatalog()
+        if (value && state.roomId != null && !state.demo && !state.busy) refreshCatalog()
     }
     private fun syncDiscovery() {
         if (foreground && state.screen == Screen.Connect) roomDiscovery.start()
@@ -165,6 +167,11 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
                 if (!closed) {
                     state = state.copy(busy = false)
                     done(result)
+                    if (!state.busy) {
+                        val photo = pendingPhoto
+                        pendingPhoto = null
+                        if (photo != null && photo.first == scope) attachPhoto(photo.second, photo.third)
+                    }
                 }
             }
         }

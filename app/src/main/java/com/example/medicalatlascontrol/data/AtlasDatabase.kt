@@ -16,7 +16,7 @@ data class CatalogMeta(@PrimaryKey val scope: String, val name: String, val upda
 @Entity(tableName = "marks", primaryKeys = ["scope", "scenarioId"])
 data class MarkRow(val scope: String, val scenarioId: String, val favorite: Boolean = false,
                    val needsReview: Boolean = false, val photo: String? = null)
-@Entity(tableName = "command_log", indices = [Index("scope", "time")])
+@Entity(tableName = "command_log", indices = [Index(value = ["scope", "time"])])
 data class LogRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, val scope: String,
                   val event: String, val scenario: String, val time: Long, val ok: Boolean, val demo: Boolean) {
     fun record() = CommandRecord(ScenarioEvent.valueOf(event), scenario, time, ok, demo)
