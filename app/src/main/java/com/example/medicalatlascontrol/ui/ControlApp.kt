@@ -1,0 +1,266 @@
+package com.example.medicalatlascontrol.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.medicalatlascontrol.*
+import com.example.medicalatlascontrol.domain.*
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun ControlApp(vm: ControlViewModel) {
+    val s = vm.state
+    BackHandler(s.screen != Screen.Connect && s.screen != Screen.Catalog) { vm.navigate(Screen.Catalog) }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { Surface(color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.statusBarsPadding().fillMaxWidth().padding(18.dp, 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = MaterialTheme.colorScheme.onBackground, shape = RoundedCornerShape(12.dp)) {
+                        Text("♡", color = Color(0xFFDCEEEE), fontSize = 26.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text("Medical Atlas Control", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("ПУЛЬТ ВЕДУЩЕГО · ДЕМО", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (s.connected) "● Демо-подключение" else "○ Нет подключения",
+                        color = if (s.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    if (s.connected) TextButton(onClick = vm::disconnect) { Text("Разорвать") }
+                    else if (s.screen != Screen.Connect) TextButton(onClick = { vm.navigate(Screen.Connect) }) { Text("Подключить") }
+                }
+                HorizontalDivider()
+            }
+        } },
+        bottomBar = {
+            if (s.screen != Screen.Connect) NavigationBar(containerColor = Color.White) {
+                listOf(Triple(Screen.Catalog, "▤", "Каталог"), Triple(Screen.Remote, "▣", "Пульт"),
+                    Triple(Screen.Journal, "◷", "Журнал"), Triple(Screen.Settings, "⚙", "Настройки")).forEach { (screen, icon, label) ->
+                    NavigationBarItem(selected = s.screen == screen || (screen == Screen.Catalog && s.screen == Screen.Detail),
+                        onClick = { vm.navigate(screen) }, icon = { Text(icon, fontSize = 22.sp) }, label = { Text(label) })
+                }
+            }
+        }
+    ) { padding ->
+        key(s.screen) {
+            Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when (s.screen) {
+                    Screen.Connect -> Connect(s, vm)
+                    Screen.Catalog -> Catalog(s, vm)
+                    Screen.Detail -> Detail(s, vm)
+                    Screen.Remote -> Remote(s, vm)
+                    Screen.Journal -> Journal(s, vm)
+                    Screen.Settings -> Settings(s, vm)
+                }
+                if (s.notice.isNotBlank()) Banner(s.notice, s.notice.startsWith("Ошибка"))
+            }
+        }
+    }
+    s.pending?.let { event ->
+        AlertDialog(onDismissRequest = vm::cancel, title = { Text(event.title) },
+            text = { Text("Подтвердить учебную команду в демонстрационном режиме?") },
+            confirmButton = { Button(onClick = vm::confirm) { Text("Подтвердить") } },
+            dismissButton = { TextButton(onClick = vm::cancel) { Text("Отмена") } })
+    }
+}
+
+@Composable
+private fun Title(title: String, sub: String) {
+    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+}
+
+@Composable
+private fun Panel(content: @Composable ColumnScope.() -> Unit) {
+    OutlinedCard(colors = CardDefaults.outlinedCardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+@Composable
+private fun Banner(text: String, error: Boolean = false) {
+    Surface(color = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+        shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(text, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall,
+            color = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer)
+    }
+}
+
+@Composable
+private fun Connect(s: ControlState, vm: ControlViewModel) {
+    Title("Подключение к атласу", "Укажите адрес компьютера и порт.")
+    Panel {
+        OutlinedTextField(s.ip, vm::setIp, label = { Text("IP-адрес") },
+            singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(s.port, vm::setPort, label = { Text("Порт") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true, modifier = Modifier.fillMaxWidth())
+        Button(onClick = vm::connectDemo, modifier = Modifier.fillMaxWidth()) { Text("Демо-подключение") }
+    }
+    Banner("Демонстрационный режим: команды обрабатываются локально. Реальная связь с Unity ещё не подключена.")
+}
+
+@Composable
+private fun Catalog(s: ControlState, vm: ControlViewModel) {
+    Title("Каталог сценариев", "Выберите учебный сценарий.")
+    OutlinedTextField(s.query, vm::search, label = { Text("Поиск сценариев") },
+        singleLine = true, modifier = Modifier.fillMaxWidth())
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(!s.onlyFavorites, { vm.favoritesOnly(false) }, label = { Text("Все") })
+        FilterChip(s.onlyFavorites, { vm.favoritesOnly(true) }, label = { Text("Избранное") })
+        TextButton(onClick = vm::refreshDemo) { Text("Обновить") }
+    }
+    val list = ScenarioRules.filter(demoScenarios, s.query, s.favorites, s.onlyFavorites)
+    if (list.isEmpty()) Banner("Нет подходящих сценариев.")
+    list.forEach { scenario ->
+        Panel {
+            Row(verticalAlignment = Alignment.Top) {
+                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
+                    Text(scenario.icon, fontSize = 24.sp, modifier = Modifier.padding(10.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(scenario.title, fontWeight = FontWeight.Bold)
+                    Text(scenario.description, style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = { vm.detail(scenario) }) { Text("Подробнее →") }
+                }
+                TextButton(onClick = { vm.toggleFavorite(scenario.id) }) {
+                    Text(if (scenario.id in s.favorites) "★" else "☆", fontSize = 22.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Detail(s: ControlState, vm: ControlViewModel) {
+    val scenario = s.selected ?: return
+    TextButton(onClick = { vm.navigate(Screen.Catalog) }) { Text("← Каталог") }
+    Title(scenario.title, "Карточка учебного сценария")
+    Panel {
+        Text("Демонстрационный", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Text("Описание", fontWeight = FontWeight.Bold)
+        Text(scenario.description)
+        Text("Доступные события", fontWeight = FontWeight.Bold)
+        scenario.events.forEach { Text(it.title); HorizontalDivider() }
+    }
+    Button(onClick = vm::prepare, modifier = Modifier.fillMaxWidth()) { Text("Открыть пульт") }
+    OutlinedButton(onClick = { vm.toggleFavorite(scenario.id) }, modifier = Modifier.fillMaxWidth()) {
+        Text(if (scenario.id in s.favorites) "Убрать из избранного" else "Добавить в избранное")
+    }
+}
+
+@Composable
+private fun Remote(s: ControlState, vm: ControlViewModel) {
+    Title("Пульт ведущего", "Управление учебной симуляцией")
+    val scenario = s.active
+    if (scenario == null) {
+        Banner("Сначала выберите сценарий в каталоге.")
+        Button(onClick = { vm.navigate(Screen.Catalog) }) { Text("Открыть каталог") }
+        return
+    }
+    if (!s.connected) Banner("Нет подключения. Команды заблокированы.", true)
+    Panel {
+        Text(scenario.title, fontWeight = FontWeight.Bold)
+        Text(s.run.title, color = MaterialTheme.colorScheme.primary)
+        val main = when (s.run) {
+            RunState.Ready, RunState.Finished -> ScenarioEvent.Start
+            RunState.Running -> ScenarioEvent.Pause
+            RunState.Paused -> ScenarioEvent.Resume
+        }
+        Button(onClick = { vm.request(main) }, enabled = ScenarioRules.allowed(s.run, scenario, s.connected, main),
+            modifier = Modifier.fillMaxWidth()) { Text(main.title) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { vm.request(ScenarioEvent.Restart) }, modifier = Modifier.weight(1f),
+                enabled = ScenarioRules.allowed(s.run, scenario, s.connected, ScenarioEvent.Restart)) { Text("Перезапуск") }
+            OutlinedButton(onClick = { vm.request(ScenarioEvent.Stop) }, modifier = Modifier.weight(1f),
+                enabled = ScenarioRules.allowed(s.run, scenario, s.connected, ScenarioEvent.Stop),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Завершить") }
+        }
+    }
+    Text("Учебные события", fontWeight = FontWeight.Bold)
+    scenario.events.chunked(2).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { event ->
+                FilledTonalButton(onClick = { vm.request(event) },
+                    enabled = ScenarioRules.allowed(s.run, scenario, s.connected, event),
+                    modifier = Modifier.weight(1f).heightIn(min = 70.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text(event.title) }
+            }
+            if (row.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+    s.records.firstOrNull()?.let { record -> Panel {
+        Text("Последняя команда", fontWeight = FontWeight.Bold)
+        Text(record.event.title)
+        Text(if (record.ok) "Демо: принято" else "Демо: ошибка")
+    } }
+}
+
+@Composable
+private fun Journal(s: ControlState, vm: ControlViewModel) {
+    var clear by remember { mutableStateOf(false) }
+    Title("Журнал", "История команд текущего сеанса")
+    if (s.records.isEmpty()) Banner("Команд пока нет.")
+    else {
+        TextButton(onClick = { clear = true }) { Text("Очистить журнал") }
+        Panel {
+            s.records.forEach { r ->
+                Text(r.event.title, fontWeight = FontWeight.Bold)
+                Text(r.scenario + " · " + SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(r.time)),
+                    style = MaterialTheme.typography.bodySmall)
+                Text(if (r.ok) "Демо: принято" else "Демо: ошибка",
+                    color = if (r.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                HorizontalDivider()
+            }
+        }
+    }
+    Panel {
+        Text("Заметка о занятии", fontWeight = FontWeight.Bold)
+        OutlinedTextField(s.note, vm::note, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Без персональных данных") }, minLines = 2)
+        Button(onClick = vm::saveNote) { Text("Сохранить") }
+        Text("Локальная БД и прикрепление фото будут подключены отдельно.", style = MaterialTheme.typography.bodySmall)
+    }
+    if (clear) AlertDialog(onDismissRequest = { clear = false }, title = { Text("Очистить журнал?") },
+        text = { Text("Записи текущего сеанса будут удалены.") },
+        confirmButton = { Button(onClick = { vm.clearJournal(); clear = false }) { Text("Очистить") } },
+        dismissButton = { TextButton(onClick = { clear = false }) { Text("Отмена") } })
+}
+
+@Composable
+private fun Settings(s: ControlState, vm: ControlViewModel) {
+    Title("Настройки", "Подключение и диагностика")
+    Panel {
+        Text("Адрес: " + s.ip + ":" + s.port)
+        OutlinedButton(onClick = { vm.disconnect(); vm.navigate(Screen.Connect) }) { Text("Изменить подключение") }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Имитировать ошибку следующей команды", modifier = Modifier.weight(1f))
+            Switch(checked = s.failNext, onCheckedChange = { vm.toggleFailure() })
+        }
+    }
+    Banner("Версия разработки · учебная демонстрация, не медицинское изделие.")
+}

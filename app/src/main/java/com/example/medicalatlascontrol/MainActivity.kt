@@ -1,47 +1,30 @@
 package com.example.medicalatlascontrol
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.ViewModelProvider
+import com.example.medicalatlascontrol.ui.ControlApp
 import com.example.medicalatlascontrol.ui.theme.MedicalAtlasControlTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Log.d(TAG, "onCreate")
         enableEdgeToEdge()
+        val vm = ViewModelProvider(this)[ControlViewModel::class.java]
         setContent {
-            MedicalAtlasControlTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+            MedicalAtlasControlTheme(darkTheme = false, dynamicColor = false) {
+                ControlApp(vm)
             }
         }
     }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    MedicalAtlasControlTheme {
-        Greeting("Android")
-    }
+    override fun onStart() { super.onStart(); Log.d(TAG, "onStart") }
+    override fun onResume() { super.onResume(); Log.d(TAG, "onResume") }
+    override fun onPause() { Log.d(TAG, "onPause"); super.onPause() }
+    override fun onStop() { Log.d(TAG, "onStop"); super.onStop() }
+    override fun onDestroy() { Log.d(TAG, "onDestroy"); super.onDestroy() }
+    companion object { const val TAG = "AtlasLifecycle" }
 }
