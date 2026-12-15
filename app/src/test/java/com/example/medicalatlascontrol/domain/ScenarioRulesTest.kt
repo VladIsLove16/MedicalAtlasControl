@@ -95,6 +95,18 @@ class ScenarioRulesTest {
         for (event in listOf(ScenarioEvent.Start, ScenarioEvent.Pause, ScenarioEvent.Resume))
             assertFalse(event.requiresConfirmation)
     }
+    @Test fun russianYoMatchesYe() =
+        assertTrue(ScenarioRules.filter(demoScenarios, "легочный ствол", emptySet(), false)
+            .any { it.id == "demo_pulmonary" })
+    @Test fun russianUppercaseYoMatches() =
+        assertTrue(ScenarioRules.filter(demoScenarios, "ЛЁГОЧНЫЙ", emptySet(), false)
+            .any { it.id == "demo_pulmonary" })
+    @Test fun russianWordsInAnyOrder() =
+        assertTrue(ScenarioRules.filter(demoScenarios, "ствол   легочный", emptySet(), false)
+            .any { it.id == "demo_pulmonary" })
+    @Test fun russianMissingWordDoesNotMatch() =
+        assertTrue(ScenarioRules.filter(demoScenarios, "аорта невозможныйзапрос", emptySet(), false).isEmpty())
+    @Test fun demoCatalogHasScrollableSize() = assertEquals(18, demoScenarios.size)
     @Test fun scenarioIdsUnique() =
         assertEquals(demoScenarios.size, demoScenarios.map { it.id }.distinct().size)
 }

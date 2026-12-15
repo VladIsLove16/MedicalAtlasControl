@@ -208,7 +208,12 @@ private fun Catalog(s: ControlState, vm: ControlViewModel, modifier: Modifier) {
                 s.cachedAt?.let { Text("Обновлено: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(it)),
                     style = MaterialTheme.typography.bodySmall) }
                 OutlinedTextField(s.query, vm::search, label = { Text("Поиск сценариев") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                    placeholder = { Text("Например: аорта, лёгочный ствол") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        if (s.query.isNotEmpty()) TextButton(onClick = { vm.search("") }) { Text("×") }
+                    })
+                Text("Найдено: ${list.size} из ${s.catalog.size}", style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(!s.onlyFavorites, { vm.favoritesOnly(false) }, label = { Text("Все") })
                     FilterChip(s.onlyFavorites, { vm.favoritesOnly(true) }, label = { Text("Избранное") })

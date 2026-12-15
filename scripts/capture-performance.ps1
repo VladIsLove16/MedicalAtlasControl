@@ -16,5 +16,6 @@ if ($LASTEXITCODE -ne 0) { throw "gfxinfo failed" }
 & $Adb shell dumpsys meminfo $pkg | Set-Content -Encoding UTF8 "$prefix-meminfo.txt"
 if ($LASTEXITCODE -ne 0) { throw "meminfo failed" }
 & $Adb shell getprop ro.build.version.sdk | Set-Content -Encoding UTF8 "$prefix-api.txt"
+& $Adb logcat -d -s "AtlasPerf:I" "*:S" | Set-Content -Encoding UTF8 "$prefix-layout.txt"
 git rev-parse HEAD | Set-Content -Encoding UTF8 "$prefix-commit.txt"
 Write-Host "Saved $prefix-*"
