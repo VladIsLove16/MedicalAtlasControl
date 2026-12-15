@@ -5,44 +5,49 @@ import android.util.Log
 import androidx.work.*
 import com.example.medicalatlascontrol.network.AtlasApi
 import com.example.medicalatlascontrol.network.AtlasHttpError
+import com.example.medicalatlascontrol.network.RoomEndpoint
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-/** Pairing credentials remain in process memory, per the shared protocol. */
-object SyncSession {
-    data class Session(val scope: String, val roomId: String, val api: AtlasApi)
-    @Volatile var current: Session? = null
-    @Synchronized fun clear() { current = null }
-    @Synchronized fun saveIfCurrent(session: Session, save: () -> Unit): Boolean {
-        if (current !== session) return false
-        save()
-        return true
+/** Only non-secret station metadata is persisted in WorkManager input. */
+data class CatalogTarget(val host: String, val port: Int, val roomId: String, val roomName: String) {
+    val scope: String get() = "lan:" + host + ":" + port
+    fun data(): Data = workDataOf("host" to host, "port" to port, "roomId" to roomId, "roomName" to roomName)
+    companion object {
+        fun from(data: Data): CatalogTarget? {
+            val host = data.getString("host") ?: return null
+            val port = data.getInt("port", -1)
+            val id = data.getString("roomId") ?: return null
+            val name = data.getString("roomName") ?: return null
+            if (port !in 1..65535 || name.isBlank()) return null
+            if (!runCatching { UUID.fromString(id).toString().equals(id, true) }.getOrDefault(false)) return null
+            return CatalogTarget(host, port, id, name)
+        }
     }
 }
+
 class CatalogSyncWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
-        val session = SyncSession.current ?: run {
-            Log.i("AtlasSync", "Skipped: pair again after process restart")
-            return Result.failure(workDataOf("reason" to "pairing_required"))
-        }
-        if (inputData.getString("scope") != session.scope) return Result.failure(workDataOf("reason" to "scope_changed"))
+        val target = CatalogTarget.from(inputData)
+            ?: return Result.failure(workDataOf("reason" to "station_required"))
         return try {
-            val result = session.api.load(session.roomId)
-            val saved = !isStopped && SyncSession.saveIfCurrent(session) {
-                AtlasStore(applicationContext).saveCatalog(session.scope, result.status.roomName, result.scenarios)
-            }
-            if (saved) {
-                Log.i("AtlasSync", "Catalog refresh completed")
-                Result.success(workDataOf("updated" to true))
-            } else Result.failure(workDataOf("reason" to "session_changed"))
+            val client = AtlasApi(RoomEndpoint(target.roomName, target.host, target.port))
+            // GET scenarios only: no status, no command, no PIN.
+            val scenarios = client.catalog(target.roomId)
+            if (isStopped) return Result.failure(workDataOf("reason" to "stopped"))
+            AtlasStore(applicationContext).saveCatalog(target.scope, target.roomName, scenarios)
+            Log.i("AtlasSync", "Catalog refresh completed")
+            Result.success(workDataOf("updated" to true))
         } catch (e: AtlasHttpError) {
             Log.w("AtlasSync", "HTTP " + e.code)
-            if (e.code >= 500 || e.code == 429) Result.retry() else Result.failure(workDataOf("reason" to "http_" + e.code))
+            if (e.code >= 500 || e.code == 429) Result.retry()
+            else Result.failure(workDataOf("reason" to "http_" + e.code))
         } catch (e: IOException) {
             Log.w("AtlasSync", "Network error; retry scheduled")
             Result.retry()
         } catch (_: Exception) {
-            Log.w("AtlasSync", "Incompatible station; pair again")
+            Log.w("AtlasSync", "Incompatible or restarted station; select again")
             Result.failure(workDataOf("reason" to "incompatible_station"))
         }
     }
@@ -51,16 +56,16 @@ class CatalogSyncWorker(context: Context, params: WorkerParameters) : Worker(con
         const val NOW = "atlas-catalog-now"
         private fun constraints() = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED).build()
-        fun schedule(context: Context, scope: String) {
+        fun schedule(context: Context, target: CatalogTarget) {
             val request = PeriodicWorkRequestBuilder<CatalogSyncWorker>(15, TimeUnit.MINUTES)
-                .setInputData(workDataOf("scope" to scope)).setConstraints(constraints())
+                .setInputData(target.data()).setConstraints(constraints())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC,
                 ExistingPeriodicWorkPolicy.UPDATE, request)
         }
-        fun now(context: Context, scope: String): java.util.UUID {
+        fun now(context: Context, target: CatalogTarget): UUID {
             val request = OneTimeWorkRequestBuilder<CatalogSyncWorker>()
-                .setInputData(workDataOf("scope" to scope)).setConstraints(constraints())
+                .setInputData(target.data()).setConstraints(constraints())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
             WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, request)
             return request.id

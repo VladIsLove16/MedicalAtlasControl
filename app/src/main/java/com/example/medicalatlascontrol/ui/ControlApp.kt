@@ -400,7 +400,7 @@ private fun Settings(s: ControlState, vm: ControlViewModel) {
         OutlinedButton(onClick = vm::disconnect, enabled = !s.busy) { Text("Выбрать комнату") }
         if (!s.demo && s.roomId != null) {
             OutlinedButton(onClick = vm::syncNow, enabled = !s.busy) { Text("Фоновая синхронизация сейчас") }
-            Text("Автообновление каждые 15 минут или позже, пока действует сопряжение в памяти.", style = MaterialTheme.typography.bodySmall)
+            Text("Фоновое обновление каталога: интервал 15 минут, без кода управления. При смене адреса или перезапуске станции выберите её заново.", style = MaterialTheme.typography.bodySmall)
         }
         if (s.demo) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Имитировать ошибку следующей команды", modifier = Modifier.weight(1f))

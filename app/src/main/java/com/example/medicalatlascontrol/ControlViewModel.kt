@@ -65,6 +65,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     private val store = AtlasStore(application)
     private val photos = PhotoFiles(application)
     private var scope = "demo"
+    private var syncTarget: CatalogTarget? = null
     private val workManager = WorkManager.getInstance(application)
     private val syncInfo = workManager.getWorkInfosForUniqueWorkLiveData(CatalogSyncWorker.NOW)
     private var observedSyncId: java.util.UUID? = null
@@ -73,7 +74,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
         if (completed != null) {
             observedSyncId = null
             val key = scope
-            if (completed.state == WorkInfo.State.SUCCEEDED && completed.outputData.getBoolean("updated", false) && SyncSession.current?.scope == key) {
+            if (completed.state == WorkInfo.State.SUCCEEDED && completed.outputData.getBoolean("updated", false) && syncTarget?.scope == key) {
                 worker.execute {
                     val saved = runCatching { store.snapshot(key) }
                     main.post {
@@ -83,7 +84,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
                         }
                     }
                 }
-            } else if (!state.busy && SyncSession.current?.scope == key) {
+            } else if (!state.busy && syncTarget?.scope == key) {
                 state = state.copy(notice = "Ошибка: фоновое обновление не выполнено. Сохранённый каталог не удалён.")
             }
         }
@@ -121,8 +122,8 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
                 if (data == null) { state = state.copy(notice = "Сохранённого сетевого каталога пока нет."); return@onSuccess }
                 scope = data.first
                 api = null
-                SyncSession.clear()
-                CatalogSyncWorker.cancel(getApplication())
+                // Viewing the cached catalog does not cancel scheduled background work.
+                syncTarget = null
                 state = state.copy(screen = Screen.Catalog, offline = true, demo = false, connected = false,
                     roomId = null, roomName = data.second.meta?.name.orEmpty(), catalog = data.second.catalog,
                     active = null, selected = null, run = RunState.Ready, query = "", onlyFavorites = false)
@@ -132,8 +133,9 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
         }
     }
     fun syncNow() {
-        if (SyncSession.current?.scope != scope) return
-        observedSyncId = CatalogSyncWorker.now(getApplication(), scope)
+        val target = syncTarget ?: return
+        if (target.scope != scope) return
+        observedSyncId = CatalogSyncWorker.now(getApplication(), target)
         state = state.copy(notice = "Фоновое обновление поставлено в очередь.")
     }
     private val roomDiscovery = RoomDiscovery(application,
@@ -236,8 +238,10 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
         }) { result ->
             result.onSuccess { (client, data, localData) ->
                 scope = localData.first
-                SyncSession.current = SyncSession.Session(scope, data.status.roomId, client)
-                CatalogSyncWorker.schedule(getApplication(), scope)
+                val target = CatalogTarget(endpoint.host, endpoint.port, data.status.roomId, data.status.roomName)
+                syncTarget = target
+                CatalogSyncWorker.cancel(getApplication())
+                CatalogSyncWorker.schedule(getApplication(), target)
                 api = client
                 state = state.copy(connected = true, demo = false, offline = false, screen = Screen.Catalog,
                     roomName = data.status.roomName, roomId = data.status.roomId, catalog = data.scenarios,
@@ -271,7 +275,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     fun connectDemo() {
         if (state.busy) return
         api = null
-        SyncSession.clear()
+        syncTarget = null
         CatalogSyncWorker.cancel(getApplication())
         work(task = { store.saveCatalog("demo", "Демонстрация", demoScenarios); store.snapshot("demo") }) { result ->
             result.onSuccess {
@@ -288,7 +292,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     fun disconnect() {
         if (state.busy) return
         api = null
-        SyncSession.clear()
+        syncTarget = null
         CatalogSyncWorker.cancel(getApplication())
         state = state.copy(connected = false, demo = false, offline = false, pending = null, roomId = null,
             roomName = "", endpoint = null, active = null, selected = null, run = RunState.Ready,

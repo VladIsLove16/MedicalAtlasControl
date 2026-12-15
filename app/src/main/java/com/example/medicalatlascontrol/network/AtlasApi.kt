@@ -16,10 +16,10 @@ data class AtlasAck(val state: RunState, val activeScenarioId: String?)
 class AtlasHttpError(val code: Int) : IOException("HTTP " + code)
 
 /** Synchronous transport; callers must use a background thread. */
-class AtlasApi(private val endpoint: RoomEndpoint, private val code: String) {
+class AtlasApi(private val endpoint: RoomEndpoint, private val code: String? = null) {
     init {
         require(ScenarioRules.validEndpoint(endpoint.host, endpoint.port.toString()))
-        require(code.length == 6 && code.all { it in '0'..'9' })
+        require(code == null || code.length == 6 && code.all { it in '0'..'9' })
         // Only private IPv4 / link-local LAN addresses for the teaching debug transport.
         val octets = endpoint.host.split('.').map { it.toInt() }
         require(octets[0] == 10 || octets[0] == 192 && octets[1] == 168 ||
@@ -37,7 +37,7 @@ class AtlasApi(private val endpoint: RoomEndpoint, private val code: String) {
             conn.useCaches = false
             conn.requestMethod = if (body == null) "GET" else "POST"
             conn.setRequestProperty("Accept", "application/json")
-            conn.setRequestProperty("X-Atlas-Code", code)
+            if (path != "scenarios") conn.setRequestProperty("X-Atlas-Code", requireNotNull(code))
             if (body != null) {
                 val bytes = body.toString().toByteArray(Charsets.UTF_8)
                 conn.doOutput = true
@@ -77,8 +77,15 @@ class AtlasApi(private val endpoint: RoomEndpoint, private val code: String) {
     fun load(expectedRoomId: String? = null): AtlasCatalog {
         val status = status()
         if (expectedRoomId != null) require(status.roomId == expectedRoomId)
+        val scenarios = catalog(status.roomId)
+        require(status.activeScenarioId == null || scenarios.any { it.id == status.activeScenarioId })
+        return AtlasCatalog(status, scenarios)
+    }
+
+    /** Read-only LAN catalog; no pairing credential is sent or required. */
+    fun catalog(expectedRoomId: String): List<Scenario> {
         val json = request("scenarios")
-        require(room(json) == status.roomId)
+        require(room(json) == expectedRoomId)
         val items = json.getJSONArray("scenarios")
         require(items.length() <= 1000)
         val scenarios = (0 until items.length()).map { i ->
@@ -92,8 +99,7 @@ class AtlasApi(private val endpoint: RoomEndpoint, private val code: String) {
                 item.getString("description"), item.getString("icon"), allowed)
         }
         require(scenarios.map { it.id }.distinct().size == scenarios.size)
-        require(status.activeScenarioId == null || scenarios.any { it.id == status.activeScenarioId })
-        return AtlasCatalog(status, scenarios)
+        return scenarios
     }
 
     fun command(roomId: String, scenarioId: String, event: ScenarioEvent,
