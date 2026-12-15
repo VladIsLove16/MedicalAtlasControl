@@ -55,6 +55,8 @@ fun ControlApp(vm: ControlViewModel) {
                         Text("Medical Atlas Control", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         Text(if (s.demo) "ПУЛЬТ ВЕДУЩЕГО · ДЕМО" else "ПУЛЬТ ВЕДУЩЕГО", style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary)
+                        Text("Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
