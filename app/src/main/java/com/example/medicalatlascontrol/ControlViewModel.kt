@@ -229,6 +229,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
             state = state.copy(notice = "Ошибка: введите шесть цифр кода комнаты.")
             return
         }
+        Log.i("AtlasPair", "Pairing started: ${endpoint.host}:${endpoint.port}")
         work(task = {
             val client = AtlasApi(endpoint, code)
             val data = client.load()
@@ -237,6 +238,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
             Triple(client, data, key to store.snapshot(key))
         }) { result ->
             result.onSuccess { (client, data, localData) ->
+                Log.i("AtlasPair", "Pairing succeeded; catalog size=${data.scenarios.size}")
                 scope = localData.first
                 val target = CatalogTarget(endpoint.host, endpoint.port, data.status.roomId, data.status.roomName)
                 syncTarget = target
@@ -251,6 +253,8 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
                 applyLocal(localData.second)
                 syncDiscovery()
             }.onFailure { error ->
+                Log.w("AtlasPair", "Pairing failed: ${error.javaClass.simpleName}" +
+                    if (error is AtlasHttpError) " HTTP ${error.code}" else "")
                 api = null
                 state = state.copy(connected = false, notice = "Ошибка: " + errorText(error))
             }

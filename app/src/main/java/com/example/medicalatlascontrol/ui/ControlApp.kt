@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
@@ -91,7 +92,7 @@ fun ControlApp(vm: ControlViewModel) {
                         Screen.Settings -> Settings(s, vm)
                         else -> Unit
                     }
-                    if (s.notice.isNotBlank()) Banner(s.notice, s.notice.startsWith("Ошибка"))
+                    if (s.screen != Screen.Connect && s.notice.isNotBlank()) Banner(s.notice, s.notice.startsWith("Ошибка"))
                 }
             }
         }
@@ -130,7 +131,9 @@ private fun Banner(text: String, error: Boolean = false) {
 @Composable
 private fun Connect(s: ControlState, vm: ControlViewModel) {
     var advanced by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
     Title("Доступные комнаты", "Выберите учебную станцию в локальной сети.")
+    if (s.endpoint == null && s.notice.isNotBlank()) Banner(s.notice, s.notice.startsWith("Ошибка"))
     if ((LocalContext.current.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
         Banner("В этой сборке доступен демонстрационный и офлайн-режим. Сетевой режим предназначен для отладочного стенда.")
     }
@@ -166,10 +169,12 @@ private fun Connect(s: ControlState, vm: ControlViewModel) {
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 enabled = !s.busy, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { vm.pair(code); code = "" }, enabled = !s.busy &&
+            Button(onClick = { focusManager.clearFocus(); vm.pair(code); code = "" }, enabled = !s.busy &&
                 s.discovery.resolving == null && code.length == 6, modifier = Modifier.fillMaxWidth()) {
                 Text(if (s.busy) "Подключение…" else "Подключиться")
             }
+            if (s.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (s.notice.isNotBlank()) Banner(s.notice, s.notice.startsWith("Ошибка"))
             Text("Используйте только доверенную учебную сеть.", style = MaterialTheme.typography.bodySmall)
         }
     }
