@@ -94,7 +94,7 @@ fun ControlApp(vm: ControlViewModel) {
                         Screen.Settings -> Settings(s, vm)
                         else -> Unit
                     }
-                    if (s.screen != Screen.Connect && s.notice.isNotBlank()) Banner(s.notice, s.notice.startsWith("Ошибка"))
+                    if (s.screen !in listOf(Screen.Connect, Screen.Remote) && s.notice.isNotBlank()) Banner(s.notice, s.notice.startsWith("Ошибка"))
                 }
             }
         }
@@ -319,6 +319,7 @@ private fun LocalPhoto(name: String) {
 @Composable
 private fun Remote(s: ControlState, vm: ControlViewModel) {
     Title("Пульт ведущего", "Управление учебной симуляцией")
+    if (s.notice.isNotBlank()) Banner(s.notice, s.notice.startsWith("Ошибка"))
     if (!s.demo && s.roomId != null) {
         OutlinedButton(onClick = vm::refreshCatalog, enabled = !s.busy, modifier = Modifier.fillMaxWidth()) {
             Text("Обновить состояние и связь")

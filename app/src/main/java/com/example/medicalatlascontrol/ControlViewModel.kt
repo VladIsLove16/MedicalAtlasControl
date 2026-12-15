@@ -18,6 +18,7 @@ import com.example.medicalatlascontrol.domain.*
 import java.util.concurrent.Executors
 
 enum class Screen { Connect, Catalog, Detail, Remote, Journal, Settings, Performance }
+private class PairingStorageError(cause: Exception) : Exception(cause)
 data class CommandRecord(val event: ScenarioEvent, val scenario: String, val time: Long,
                          val ok: Boolean, val demo: Boolean = true) {
     val resultLabel: String get() = if (demo) {
@@ -213,6 +214,18 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
         error is AtlasHttpError && error.code == 429 -> "Слишком много попыток. Попробуйте позже."
         error is AtlasHttpError && error.code == 409 -> "Состояние комнаты изменилось."
         error is AtlasHttpError -> "Станция вернула HTTP " + error.code + "."
+        error is PairingStorageError -> "Станция ответила, но не удалось сохранить каталог."
+        error is AtlasTransportError -> {
+            val route = when (error.route) { "status" -> "статус"; "scenarios" -> "каталог"; else -> "команда" }
+            val step = when (error.phase) {
+                "response headers" -> "ожидание ответа"
+                "response body" -> "чтение ответа"
+                "send body" -> "отправка команды"
+                else -> "соединение"
+            }
+            val reason = if (error.cause is java.net.SocketTimeoutException) "Истекло время ожидания" else "Сбой сетевого обмена"
+            "$reason ($route, $step)."
+        }
         error is IllegalArgumentException || error is org.json.JSONException ->
             "Некорректный адрес или несовместимый ответ станции."
         else -> "Нет ответа от станции. Проверьте локальную сеть."
@@ -234,8 +247,15 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
             val client = AtlasApi(endpoint, code)
             val data = client.load()
             val key = "lan:" + endpoint.host + ":" + endpoint.port
-            store.saveCatalog(key, data.status.roomName, data.scenarios)
-            Triple(client, data, key to store.snapshot(key))
+            Log.i("AtlasPair", "HTTP status and catalog received; saving local catalog")
+            val local = try {
+                store.saveCatalog(key, data.status.roomName, data.scenarios)
+                store.snapshot(key)
+            } catch (e: Exception) {
+                Log.w("AtlasPair", "Local catalog failure: ${e.javaClass.simpleName}")
+                throw PairingStorageError(e)
+            }
+            Triple(client, data, key to local)
         }) { result ->
             result.onSuccess { (client, data, localData) ->
                 Log.i("AtlasPair", "Pairing succeeded; catalog size=${data.scenarios.size}")

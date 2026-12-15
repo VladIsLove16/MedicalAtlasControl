@@ -1,11 +1,14 @@
 package com.example.medicalatlascontrol.network
 
+import android.os.SystemClock
+import android.util.Log
 import com.example.medicalatlascontrol.domain.*
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.Proxy
+import java.net.ProtocolException
 import java.net.URL
 import java.util.UUID
 
@@ -14,6 +17,8 @@ data class AtlasStatus(val roomId: String, val roomName: String, val state: RunS
 data class AtlasCatalog(val status: AtlasStatus, val scenarios: List<Scenario>)
 data class AtlasAck(val state: RunState, val activeScenarioId: String?)
 class AtlasHttpError(val code: Int) : IOException("HTTP " + code)
+class AtlasTransportError(val route: String, val phase: String, cause: IOException) :
+    IOException("HTTP $route: $phase", cause)
 
 /** Synchronous transport; callers must use a background thread. */
 class AtlasApi(private val endpoint: RoomEndpoint, private val code: String? = null) {
@@ -28,6 +33,23 @@ class AtlasApi(private val endpoint: RoomEndpoint, private val code: String? = n
     }
 
     private fun request(path: String, body: JSONObject? = null): JSONObject {
+        return try {
+            requestOnce(path, body)
+        } catch (e: AtlasTransportError) {
+            // GET is read-only. Retry a transient transport failure once, never HTTP 401/429
+            // or a malformed response. Commands are never retried at application level.
+            if (body != null || e.cause is ProtocolException) throw e
+            Log.w("AtlasHttp", "GET $path: one transport retry")
+            requestOnce(path, null)
+        }
+    }
+
+    private fun requestOnce(path: String, body: JSONObject?): JSONObject {
+        val method = if (body == null) "GET" else "POST"
+        val start = SystemClock.elapsedRealtime()
+        var phase = "connect/headers"
+        var responseStatus = 0
+        Log.i("AtlasHttp", "$method $path begin")
         val conn = URL("http", endpoint.host, endpoint.port, "/api/v1/" + path)
             .openConnection(Proxy.NO_PROXY) as HttpURLConnection
         try {
@@ -35,7 +57,9 @@ class AtlasApi(private val endpoint: RoomEndpoint, private val code: String? = n
             conn.connectTimeout = 4000
             conn.readTimeout = 5000
             conn.useCaches = false
-            conn.requestMethod = if (body == null) "GET" else "POST"
+            conn.requestMethod = method
+            // Unity handles exactly one request per TCP connection.
+            conn.setRequestProperty("Connection", "close")
             conn.setRequestProperty("Accept", "application/json")
             if (path != "scenarios") conn.setRequestProperty("X-Atlas-Code", requireNotNull(code))
             if (body != null) {
@@ -43,22 +67,39 @@ class AtlasApi(private val endpoint: RoomEndpoint, private val code: String? = n
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 conn.setFixedLengthStreamingMode(bytes.size)
+                phase = "send body"
                 conn.outputStream.use { it.write(bytes) }
             }
+            phase = "response headers"
             val status = conn.responseCode
+            responseStatus = status
+            Log.i("AtlasHttp", "$method $path status=$status elapsedMs=${SystemClock.elapsedRealtime() - start}")
             if (status !in 200..299) throw AtlasHttpError(status)
+            phase = "response body"
             val bytes = conn.inputStream.use { input ->
                 val out = ByteArrayOutputStream()
                 val buffer = ByteArray(4096)
                 while (true) {
                     val n = input.read(buffer)
                     if (n < 0) break
-                    if (out.size() + n > 1024 * 1024) throw IOException("Response too large")
+                    require(out.size() + n <= 1024 * 1024) { "Response too large" }
                     out.write(buffer, 0, n)
                 }
                 out.toByteArray()
             }
-            return JSONObject(String(bytes, Charsets.UTF_8))
+            val expected = conn.contentLength
+            if (expected >= 0 && expected != bytes.size) throw java.io.EOFException("Incomplete response")
+            phase = "JSON"
+            val result = JSONObject(String(bytes, Charsets.UTF_8))
+            Log.i("AtlasHttp", "$method $path complete bytes=${bytes.size} elapsedMs=${SystemClock.elapsedRealtime() - start}")
+            return result
+        } catch (e: IOException) {
+            Log.w("AtlasHttp", "$method $path failed phase=$phase status=$responseStatus type=${e.javaClass.simpleName} elapsedMs=${SystemClock.elapsedRealtime() - start}")
+            if (e is AtlasHttpError) throw e
+            throw AtlasTransportError(path, phase, e)
+        } catch (e: Exception) {
+            Log.w("AtlasHttp", "$method $path failed phase=$phase status=$responseStatus type=${e.javaClass.simpleName}")
+            throw e
         } finally {
             conn.disconnect()
         }
