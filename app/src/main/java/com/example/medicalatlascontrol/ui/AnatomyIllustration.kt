@@ -3,6 +3,8 @@ package com.example.medicalatlascontrol.ui
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -12,6 +14,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.medicalatlascontrol.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -64,7 +68,7 @@ internal fun AnatomyIllustrationPanel(scenarioId: String) {
             } else {
                 Text("Подготовка изображения…", style = MaterialTheme.typography.bodySmall)
             }
-            Text("OpenStax College · CC BY 3.0. Масштабировано для мобильного экрана. Справочный рисунок нормальной анатомии, не модель текущей патологии.",
+            Text("OpenStax College · CC BY 3.0. Уменьшено и преобразовано в WebP. Справочный рисунок нормальной анатомии, не модель текущей патологии.",
                 style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = {
                 linkFailed = runCatching { uriHandler.openUri(illustration.source) }.isFailure
@@ -76,10 +80,19 @@ internal fun AnatomyIllustrationPanel(scenarioId: String) {
         }
     }
     if (expanded) bitmap?.let { image ->
-        AlertDialog(onDismissRequest = { expanded = false },
-            title = { Text(illustration.title) },
-            text = { Image(image.asImageBitmap(), contentDescription = illustration.title,
-                modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp), contentScale = ContentScale.Fit) },
-            confirmButton = { TextButton(onClick = { expanded = false }) { Text("Закрыть") } })
+        Dialog(onDismissRequest = { expanded = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(shape = MaterialTheme.shapes.large, modifier = Modifier.padding(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(8.dp)) {
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                        Text(illustration.title, style = MaterialTheme.typography.titleLarge)
+                        Image(image.asImageBitmap(), contentDescription = illustration.title,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                            contentScale = ContentScale.FillWidth)
+                    }
+                    TextButton(onClick = { expanded = false }) { Text("Закрыть") }
+                }
+            }
+        }
     }
 }

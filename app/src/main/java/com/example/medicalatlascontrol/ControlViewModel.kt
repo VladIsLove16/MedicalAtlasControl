@@ -13,6 +13,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import com.example.medicalatlascontrol.network.*
 import com.example.medicalatlascontrol.domain.*
 import java.util.concurrent.Executors
@@ -55,6 +62,18 @@ data class ControlState(
     val failNext: Boolean = false
 )
 
+internal fun ControlState.withCatalog(items: List<Scenario>, updatedAt: Long): ControlState {
+    val byId = items.associateBy { it.id }
+    val detail = byId[selected?.id]
+    val current = byId[active?.id]
+    // Keep the station's order for existing cards. Room relations have no defined order.
+    val previousIds = catalog.mapTo(mutableSetOf()) { it.id }
+    val ordered = catalog.mapNotNull { byId[it.id] } + items.filterNot { it.id in previousIds }
+    return copy(catalog = ordered, cachedAt = updatedAt, selected = detail, active = current,
+        pending = pending.takeIf { current == active && current != null },
+        screen = if (screen == Screen.Detail && detail == null) Screen.Catalog else screen)
+}
+
 class ControlViewModel(application: Application) : AndroidViewModel(application) {
     var state by mutableStateOf(ControlState())
         private set
@@ -70,23 +89,35 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     private val workManager = WorkManager.getInstance(application)
     private val syncInfo = workManager.getWorkInfosForUniqueWorkLiveData(CatalogSyncWorker.NOW)
     private var observedSyncId: java.util.UUID? = null
+    private var catalogJob: Job? = null
+
+    // Both one-time and periodic workers commit rows and metadata in one transaction.
+    private fun observeCatalog(key: String) {
+        catalogJob?.cancel()
+        catalogJob = viewModelScope.launch {
+            store.observeCatalog(key).filterNotNull()
+                .map { cache -> cache.meta.updatedAt to cache.rows.map { it.scenario() } }
+                .flowOn(Dispatchers.Default)
+                .collect { (time, items) ->
+                    if (scope == key && !closed) state = state.withCatalog(items, time)
+                }
+        }
+    }
+
+    private fun stopObservingCatalog() {
+        catalogJob?.cancel()
+        catalogJob = null
+        observedSyncId = null
+    }
     private val syncObserver = Observer<List<WorkInfo>> { infos ->
         val completed = infos?.firstOrNull { it.id == observedSyncId && it.state.isFinished }
         if (completed != null) {
             observedSyncId = null
-            val key = scope
-            if (completed.state == WorkInfo.State.SUCCEEDED && completed.outputData.getBoolean("updated", false) && syncTarget?.scope == key) {
-                worker.execute {
-                    val saved = runCatching { store.snapshot(key) }
-                    main.post {
-                        if (!closed && scope == key && !state.busy) saved.onSuccess {
-                            state = state.copy(cachedAt = it.meta?.updatedAt,
-                                notice = "Фоновая задача завершена. Кэш прочитан.")
-                        }
-                    }
-                }
-            } else if (!state.busy && syncTarget?.scope == key) {
-                state = state.copy(notice = "Ошибка: фоновое обновление не выполнено. Сохранённый каталог не удалён.")
+            if (!state.busy && syncTarget?.scope == scope) {
+                val updated = completed.state == WorkInfo.State.SUCCEEDED &&
+                    completed.outputData.getBoolean("updated", false)
+                state = state.copy(notice = if (updated) "Фоновое обновление завершено."
+                    else "Ошибка: фоновое обновление не выполнено. Сохранённый каталог не удалён.")
             }
         }
     }
@@ -96,7 +127,8 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     private fun applyLocal(snapshot: LocalSnapshot, loadNote: Boolean = true) {
         state = state.copy(favorites = snapshot.marks.filter { it.favorite }.map { it.scenarioId }.toSet(),
             marks = snapshot.marks, records = snapshot.records,
-            note = if (loadNote) snapshot.note else state.note, cachedAt = snapshot.meta?.updatedAt)
+            note = if (loadNote) snapshot.note else state.note,
+            cachedAt = if (loadNote || state.demo) snapshot.meta?.updatedAt else state.cachedAt)
     }
     private fun local(action: () -> Unit, message: String = "") {
         val key = scope
@@ -129,6 +161,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
                     roomId = null, roomName = data.second.meta?.name.orEmpty(), catalog = data.second.catalog,
                     active = null, selected = null, run = RunState.Ready, query = "", onlyFavorites = false)
                 applyLocal(data.second)
+                observeCatalog(scope)
                 syncDiscovery()
             }.onFailure { state = state.copy(notice = "Ошибка чтения кэша.") }
         }
@@ -271,6 +304,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
                     run = data.status.state, records = emptyList(), note = "", query = "",
                     onlyFavorites = false, failNext = false, notice = "")
                 applyLocal(localData.second)
+                observeCatalog(scope)
                 syncDiscovery()
             }.onFailure { error ->
                 Log.w("AtlasPair", "Pairing failed: ${error.javaClass.simpleName}" +
@@ -283,6 +317,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() {
         closed = true
+        stopObservingCatalog()
         syncInfo.removeObserver(syncObserver)
         api = null
         roomDiscovery.close()
@@ -298,6 +333,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     fun toggleFavorite(id: String) { val key = scope; local({ store.toggleFavorite(key, id) }) }
     fun connectDemo() {
         if (state.busy) return
+        stopObservingCatalog()
         api = null
         syncTarget = null
         CatalogSyncWorker.cancel(getApplication())
@@ -315,6 +351,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     }
     fun disconnect() {
         if (state.busy) return
+        stopObservingCatalog()
         api = null
         syncTarget = null
         CatalogSyncWorker.cancel(getApplication())

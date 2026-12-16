@@ -7,6 +7,9 @@ import com.example.medicalatlascontrol.data.*
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 @RunWith(AndroidJUnit4::class)
 class AtlasDaoTest {
@@ -18,6 +21,24 @@ class AtlasDaoTest {
         dao = db.dao()
     }
     @After fun close() { db.close() }
+
+    @Test fun observesCommittedCatalogAndTimeForOneScope() = runBlocking {
+        dao.replaceCatalog("test", "Room", listOf(row()), 1)
+        val updates = withTimeout(10000) {
+            dao.observeCatalog("test").filterNotNull().distinctUntilChanged().onEach {
+                when (it.meta.updatedAt) {
+                    1L -> {
+                        dao.replaceCatalog("other", "Other", listOf(row("other")), 10)
+                        dao.replaceCatalog("test", "Room", listOf(row(id = "two")), 2)
+                    }
+                    2L -> dao.replaceCatalog("test", "Room", emptyList(), 3)
+                }
+            }.take(3).toList()
+        }
+        assertEquals(listOf(1L, 2L, 3L), updates.map { it.meta.updatedAt })
+        assertEquals(listOf(listOf("one"), listOf("two"), emptyList()),
+            updates.map { snapshot -> snapshot.rows.map { it.id } })
+    }
     private fun row(scope: String = "test", id: String = "one") =
         CatalogRow(scope, id, "Title", "Description", "♡", "Arrhythmia")
 

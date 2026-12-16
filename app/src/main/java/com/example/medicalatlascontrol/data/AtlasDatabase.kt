@@ -2,6 +2,7 @@ package com.example.medicalatlascontrol.data
 
 import android.content.Context
 import androidx.room.*
+import kotlinx.coroutines.flow.Flow
 import com.example.medicalatlascontrol.CommandRecord
 import com.example.medicalatlascontrol.domain.*
 
@@ -13,6 +14,10 @@ data class CatalogRow(val scope: String, val id: String, val title: String,
 }
 @Entity(tableName = "catalog_meta")
 data class CatalogMeta(@PrimaryKey val scope: String, val name: String, val updatedAt: Long)
+data class CachedCatalog(
+    @Embedded val meta: CatalogMeta,
+    @Relation(parentColumn = "scope", entityColumn = "scope") val rows: List<CatalogRow>
+)
 @Entity(tableName = "marks", primaryKeys = ["scope", "scenarioId"])
 data class MarkRow(val scope: String, val scenarioId: String, val favorite: Boolean = false,
                    val needsReview: Boolean = false, val photo: String? = null)
@@ -26,6 +31,10 @@ data class NoteRow(@PrimaryKey val scope: String, val text: String)
 
 @Dao
 abstract class AtlasDao {
+    @Transaction
+    @Query("SELECT * FROM catalog_meta WHERE scope = :scope")
+    abstract fun observeCatalog(scope: String): Flow<CachedCatalog?>
+
     @Query("SELECT * FROM catalog WHERE scope = :scope ORDER BY title, id")
     abstract fun catalog(scope: String): List<CatalogRow>
     @Query("SELECT * FROM catalog_meta WHERE scope = :scope")
@@ -81,6 +90,7 @@ data class LocalSnapshot(val catalog: List<Scenario>, val meta: CatalogMeta?,
                          val marks: List<MarkRow>, val records: List<CommandRecord>, val note: String)
 class AtlasStore(context: Context) {
     private val dao = AtlasDatabase.get(context).dao()
+    fun observeCatalog(scope: String) = dao.observeCatalog(scope)
     fun saveCatalog(scope: String, name: String, scenarios: List<Scenario>) {
         dao.replaceCatalog(scope, name, scenarios.map { CatalogRow(scope, it.id, it.title,
             it.description, it.icon, it.events.joinToString(",") { e -> e.name }) }, System.currentTimeMillis())
