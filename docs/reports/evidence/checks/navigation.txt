@@ -1,0 +1,15 @@
+﻿--------- beginning of main
+12-16 09:16:06.523 15213 15213 D AtlasLifecycle: onCreate
+12-16 09:16:06.880 15213 15213 D AtlasLifecycle: onStart
+12-16 09:16:06.916 15213 15213 D AtlasLifecycle: onResume
+12-16 09:25:54.136 15213 15213 D AtlasNavigation: Remote -> Catalog
+12-16 09:25:59.758 15213 15213 D AtlasNavigation: Catalog -> Settings
+12-16 09:26:21.467 15213 15213 D AtlasNavigation: Settings -> Catalog
+12-16 09:26:44.528 15213 15213 D AtlasNavigation: Catalog -> Settings
+12-16 09:27:21.949 15213 15213 D AtlasNavigation: Settings -> Catalog
+12-16 09:52:45.603 15213 15213 D AtlasLifecycle: onPause
+12-16 09:52:51.154 15213 15213 D AtlasLifecycle: onStop
+12-16 09:52:51.186 15213 15213 D AtlasLifecycle: onSaveInstanceState
+12-16 09:53:41.098 15213 15213 D AtlasLifecycle: onRestart
+12-16 09:53:41.104 15213 15213 D AtlasLifecycle: onStart
+12-16 09:53:41.211 15213 15213 D AtlasLifecycle: onResume

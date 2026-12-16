@@ -1,0 +1,10 @@
+﻿select name from sqlite_master where type='table' order by name
+[('android_metadata',), ('catalog',), ('catalog_meta',), ('command_log',), ('marks',), ('notes',), ('room_master_table',), ('sqlite_sequence',)]
+select scenarioId,needsReview,photo is not null from marks where scope='demo'
+[('cardiac', 1, 1)]
+select count(*) from catalog where scope='demo'
+[(18,)]
+select title from catalog where scope='lan:10.0.2.2:8080'
+[('Кардиохирургический случай',), ('Ориентация',), ('Вариативность',)]
+select name,state,interval_duration,run_attempt_count,period_count from WorkSpec join WorkName on work_spec_id=id
+[('atlas-catalog-periodic', 5, 900000, 0, 2), ('atlas-catalog-now', 2, 0, 2, 0)]

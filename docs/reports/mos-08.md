@@ -35,24 +35,22 @@
 ```
 
 ## Проверка и результат
-15.12.2026 ранний запуск verify.ps1 завершился успешной сборкой и unit-задачей, инструментальная серия — 13/13 на Medium Phone API 36. Сырые XML/HTML последнего прогона не предоставлены. Этот результат нельзя автоматически перенести на 1.0.2. Необходим финальный запуск:
+16 декабря 2026 г. выполнены gradlew.bat assembleDebug test --rerun-tasks и assembleDebugAndroidTest. Тестовый APK установлен через ADB в отдельный профиль эмулятора Medium Phone API 36. Инструментальные тесты запущены командой am instrument с параметрами -w -r через AndroidJUnitRunner.
 
+| Серия | Успешно | Сбои и ошибки | Пропуски |
+| --- | --- | --- | --- |
+| JUnit debug | 50 | 0 | 0 |
+| JUnit release | 50 | 0 | 0 |
+| Android debug | 13 | 0 | 0 |
 
-```powershell
-$env:JAVA_HOME = "D:\Programs\AndroidStudio\jbr"
-$env:Path = "$env:JAVA_HOME\bin;$env:Path"
-powershell -ExecutionPolicy Bypass -File .\scripts\verify.ps1 -Adb "D:\Programs\AndroidVirualDevice\platform-tools\adb.exe"
-```
-
-
-Артефакты скрипта сохраняются в verification-results; Gradle формирует HTML/XML отчёты. Вставить числа выполненных, успешных, пропущенных и проваленных тестов из актуальной серии, а не из числа аннотаций.
+Обе сборки выполняли один набор модульных тестов. Всего проверено 63 разных теста, включая два стандартных примера. На устройстве прошли 9 проверок DAO, 3 проверки Worker и 1 проверка контекста за 0,478 с. [Протокол AndroidJUnitRunner](evidence/checks/instrumentation.txt) и [результаты Gradle](evidence/checks) приложены.
 
 [FIG:mos-08-unit.png|Рисунок 1 — Отчёт модульных тестов]
 
 [FIG:mos-08-instrumented.png|Рисунок 2 — Отчёт инструментальных тестов]
 
 ## Вывод
-Количество реализованных предметных тестов превышает минимум 20, охватываются корректные, ошибочные и граничные случаи. Ранняя серия подтверждена; финальный протокол нужен для актуальной версии.
+Количество реализованных предметных тестов превышает минимум 20, охватываются корректные, ошибочные и граничные случаи. Все три серии для версии 1.0.2 (3) завершились успешно.
 
 ## Исходный код
 [ScenarioRulesTest.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/7d466a88f83fb0610a7314535a262d5432dc1add/app/src/test/java/com/example/medicalatlascontrol/domain/ScenarioRulesTest.kt); [AtlasDaoTest.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/7d466a88f83fb0610a7314535a262d5432dc1add/app/src/androidTest/java/com/example/medicalatlascontrol/AtlasDaoTest.kt); [CatalogSyncWorkerTest.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/7d466a88f83fb0610a7314535a262d5432dc1add/app/src/androidTest/java/com/example/medicalatlascontrol/CatalogSyncWorkerTest.kt); [verify.ps1](https://github.com/VladIsLove16/MedicalAtlasControl/blob/7d466a88f83fb0610a7314535a262d5432dc1add/scripts/verify.ps1).

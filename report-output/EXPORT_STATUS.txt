@@ -1,0 +1,13 @@
+coursework.docx: missing figures = none
+interfaces-01.docx: missing figures = none
+interfaces-02.docx: missing figures = none
+interfaces-03.docx: missing figures = none
+interfaces-04.docx: missing figures = none
+mos-01.docx: missing figures = none
+mos-02.docx: missing figures = none
+mos-03.docx: missing figures = none
+mos-04.docx: missing figures = none
+mos-05.docx: missing figures = none
+mos-06.docx: missing figures = none
+mos-07.docx: missing figures = none
+mos-08.docx: missing figures = none

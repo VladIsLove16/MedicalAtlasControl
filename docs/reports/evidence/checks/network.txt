@@ -1,0 +1,47 @@
+﻿--------- beginning of main
+12-16 09:16:06.523 15213 15213 D AtlasLifecycle: onCreate
+12-16 09:16:06.880 15213 15213 D AtlasLifecycle: onStart
+12-16 09:16:06.916 15213 15213 D AtlasLifecycle: onResume
+12-16 09:23:58.701 15213 18183 I AtlasHttp: GET status begin
+12-16 09:23:58.936 15213 18183 I AtlasHttp: GET status status=200 elapsedMs=235
+12-16 09:23:58.952 15213 18183 I AtlasHttp: GET status complete bytes=132 elapsedMs=251
+12-16 09:23:58.963 15213 18183 I AtlasHttp: GET scenarios begin
+12-16 09:23:58.975 15213 18183 I AtlasHttp: GET scenarios status=200 elapsedMs=12
+12-16 09:23:58.977 15213 18183 I AtlasHttp: GET scenarios complete bytes=818 elapsedMs=14
+12-16 09:24:01.135 15213 18189 I AtlasHttp: GET scenarios begin
+12-16 09:24:01.148 15213 18189 I AtlasHttp: GET scenarios status=200 elapsedMs=13
+12-16 09:24:01.150 15213 18189 I AtlasHttp: GET scenarios complete bytes=818 elapsedMs=15
+12-16 09:24:01.158 15213 18189 I AtlasSync: Catalog refresh completed
+12-16 09:24:01.163 15213 15227 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=4ca5c55f-65a8-437a-ae54-face49cf5afb, tags={ com.example.medicalatlascontrol.data.CatalogSyncWorker } ]
+12-16 09:25:54.136 15213 15213 D AtlasNavigation: Remote -> Catalog
+12-16 09:25:55.452 15213 18183 I AtlasHttp: GET status begin
+12-16 09:25:55.529 15213 18183 I AtlasHttp: GET status status=200 elapsedMs=75
+12-16 09:25:55.535 15213 18183 I AtlasHttp: GET status complete bytes=132 elapsedMs=83
+12-16 09:25:55.536 15213 18183 I AtlasHttp: GET scenarios begin
+12-16 09:25:55.567 15213 18183 I AtlasHttp: GET scenarios status=503 elapsedMs=31
+12-16 09:25:55.569 15213 18183 W AtlasHttp: GET scenarios failed phase=response headers status=503 type=AtlasHttpError elapsedMs=33
+12-16 09:25:59.758 15213 15213 D AtlasNavigation: Catalog -> Settings
+12-16 09:26:21.467 15213 15213 D AtlasNavigation: Settings -> Catalog
+12-16 09:26:44.528 15213 15213 D AtlasNavigation: Catalog -> Settings
+12-16 09:26:45.745 15213 19197 I AtlasHttp: GET scenarios begin
+12-16 09:26:45.771 15213 19197 I AtlasHttp: GET scenarios status=503 elapsedMs=27
+12-16 09:26:45.771 15213 19197 W AtlasHttp: GET scenarios failed phase=response headers status=503 type=AtlasHttpError elapsedMs=27
+12-16 09:26:45.773 15213 19197 W AtlasSync: HTTP 503
+12-16 09:26:45.780 15213 15232 I WM-WorkerWrapper: Worker result RETRY for Work [ id=b82de4b5-f064-45e6-8ed3-3e4ac530643b, tags={ com.example.medicalatlascontrol.data.CatalogSyncWorker } ]
+12-16 09:27:15.932 15213 19263 I AtlasHttp: GET scenarios begin
+12-16 09:27:15.957 15213 19263 I AtlasHttp: GET scenarios status=200 elapsedMs=26
+12-16 09:27:15.963 15213 19263 I AtlasHttp: GET scenarios complete bytes=818 elapsedMs=32
+12-16 09:27:16.003 15213 19263 I AtlasSync: Catalog refresh completed
+12-16 09:27:16.009 15213 15227 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=b82de4b5-f064-45e6-8ed3-3e4ac530643b, tags={ com.example.medicalatlascontrol.data.CatalogSyncWorker } ]
+12-16 09:27:21.949 15213 15213 D AtlasNavigation: Settings -> Catalog
+12-16 09:27:23.313 15213 18183 I AtlasHttp: GET status begin
+12-16 09:27:23.336 15213 18183 I AtlasHttp: GET status status=200 elapsedMs=23
+12-16 09:27:23.340 15213 18183 I AtlasHttp: GET status complete bytes=132 elapsedMs=27
+12-16 09:27:23.340 15213 18183 I AtlasHttp: GET scenarios begin
+12-16 09:27:23.399 15213 18183 I AtlasHttp: GET scenarios status=200 elapsedMs=59
+12-16 09:27:23.404 15213 18183 I AtlasHttp: GET scenarios complete bytes=818 elapsedMs=64
+12-16 09:39:01.401 15213 20126 I AtlasHttp: GET scenarios begin
+12-16 09:39:01.417 15213 20126 I AtlasHttp: GET scenarios status=200 elapsedMs=16
+12-16 09:39:01.419 15213 20126 I AtlasHttp: GET scenarios complete bytes=818 elapsedMs=18
+12-16 09:39:01.428 15213 20126 I AtlasSync: Catalog refresh completed
+12-16 09:39:01.431 15213 15230 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=4ca5c55f-65a8-437a-ae54-face49cf5afb, tags={ com.example.medicalatlascontrol.data.CatalogSyncWorker } ]

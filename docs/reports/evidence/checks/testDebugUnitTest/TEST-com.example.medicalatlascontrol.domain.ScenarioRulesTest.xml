@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.medicalatlascontrol.domain.ScenarioRulesTest" tests="49" skipped="0" failures="0" errors="0" timestamp="2026-12-16T09:10:44.464Z" time="0.161">
+  <properties/>
+  <testcase name="demoCatalogHasScrollableSize" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.037"/>
+  <testcase name="duplicateStartBlocked" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.003"/>
+  <testcase name="endpointPortMaximum" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.025"/>
+  <testcase name="endpointPortNotNumeric" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="restartChangesState" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="stopChangesState" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="criticalEventsRequireConfirmation" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="pauseChangesState" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="endpointPortBlank" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="endpointOctetTooLarge" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.002"/>
+  <testcase name="searchIgnoresCaseAndOuterSpaces" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.043"/>
+  <testcase name="endpointPortOverflow" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="russianYoMatchesYe" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.002"/>
+  <testcase name="routineCommandsDoNotRequireConfirmation" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="favoritesEmpty" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="favoritesOnly" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="endpointExtraOctet" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="endpointOctetBoundaries" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="complicationKeepsState" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="favoritesAndQueryCombined" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="endpointValid" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="unsupportedEventBlocked" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="endpointHostnameNotSupported" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="searchNoMatches" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.002"/>
+  <testcase name="endpointPortZero" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="startFromReady" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="supportedEventAllowed" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="russianUppercaseYoMatches" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="scenarioIdsUnique" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="stopOnlyDuringSession" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.002"/>
+  <testcase name="noScenarioBlocksAllCommands" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="russianMissingWordDoesNotMatch" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.002"/>
+  <testcase name="russianWordsInAnyOrder" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="pauseOnlyWhenRunning" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="searchMatchesDescription" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="startWhilePausedBlocked" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="resumeChangesState" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="restartOnlyDuringSession" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="resumeOnlyWhenPaused" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="endpointNegativeOctet" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="endpointWhitespaceRejected" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="endpointPortTooLarge" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="eventOnlyWhenRunning" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="startChangesState" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="disconnectedBlocksAllCommands" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="endpointEmptyOctet" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.001"/>
+  <testcase name="emptySearchReturnsAll" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="endpointMissingOctet" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <testcase name="startFromFinished" classname="com.example.medicalatlascontrol.domain.ScenarioRulesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

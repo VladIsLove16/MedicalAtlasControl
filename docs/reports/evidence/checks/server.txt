@@ -1,0 +1,25 @@
+full
+HTTP GET status status=200 bodyBytes=132 writtenBytes=263
+HTTP GET status status=200 durationMs=55
+HTTP GET scenarios status=200 bodyBytes=818 writtenBytes=949
+HTTP GET scenarios status=200 durationMs=5
+HTTP GET scenarios status=200 bodyBytes=818 writtenBytes=949
+HTTP GET scenarios status=200 durationMs=8
+empty
+HTTP GET status status=200 bodyBytes=132 writtenBytes=263
+HTTP GET status status=200 durationMs=19
+HTTP GET scenarios phase=headers error=KeyNotFoundException
+HTTP GET scenarios status=503 bodyBytes=66 writtenBytes=213
+HTTP GET scenarios status=503 durationMs=27
+HTTP GET scenarios phase=headers error=KeyNotFoundException
+HTTP GET scenarios status=503 bodyBytes=66 writtenBytes=213
+HTTP GET scenarios status=503 durationMs=12
+full
+HTTP GET scenarios status=200 bodyBytes=818 writtenBytes=949
+HTTP GET scenarios status=200 durationMs=6
+HTTP GET status status=200 bodyBytes=132 writtenBytes=263
+HTTP GET status status=200 durationMs=20
+HTTP GET scenarios status=200 bodyBytes=818 writtenBytes=949
+HTTP GET scenarios status=200 durationMs=45
+HTTP GET scenarios status=200 bodyBytes=818 writtenBytes=949
+HTTP GET scenarios status=200 durationMs=4
