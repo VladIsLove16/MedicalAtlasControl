@@ -1,0 +1,38 @@
+[
+  {
+    "key": "heart",
+    "filename": "2008_Internal_Anatomy_of_the_HeartN.jpg",
+    "width": 1656,
+    "height": 1159,
+    "bytes": 777730,
+    "git_blob": "d0338a3b7bfa14dc7b26e571e251cbf84fa93a69",
+    "source": "https://github.com/openstax/osbooks-anatomy-physiology/blob/main/media/2008_Internal_Anatomy_of_the_HeartN.jpg",
+    "license_page": "https://commons.wikimedia.org/wiki/File:2008_Internal_Anatomy_of_the_HeartN.jpg",
+    "author": "OpenStax College",
+    "license": "CC BY 3.0"
+  },
+  {
+    "key": "coronary",
+    "filename": "2014ab_Coronary_Blood_Vessels.jpg",
+    "width": 2283,
+    "height": 2096,
+    "bytes": 1438617,
+    "git_blob": "8ba86967fdc4535692e72db2c9ec493aebff2246",
+    "source": "https://github.com/openstax/osbooks-anatomy-physiology/blob/main/media/2014ab_Coronary_Blood_Vessels.jpg",
+    "license_page": "https://commons.wikimedia.org/wiki/File:2014ab_Coronary_Blood_Vessels.jpg",
+    "author": "OpenStax College",
+    "license": "CC BY 3.0"
+  },
+  {
+    "key": "aorta",
+    "filename": "2121_Aorta.jpg",
+    "width": 1264,
+    "height": 1347,
+    "bytes": 406885,
+    "git_blob": "407daa2e42abd288081d2746b1139149dc7214ce",
+    "source": "https://github.com/openstax/osbooks-anatomy-physiology/blob/main/media/2121_Aorta.jpg",
+    "license_page": "https://commons.wikimedia.org/wiki/File:2121_Aorta.jpg",
+    "author": "OpenStax College",
+    "license": "CC BY 3.0"
+  }
+]

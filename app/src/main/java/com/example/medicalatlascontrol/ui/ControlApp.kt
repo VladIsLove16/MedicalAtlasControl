@@ -276,6 +276,7 @@ private fun Detail(s: ControlState, vm: ControlViewModel) {
     OutlinedButton(onClick = { vm.toggleFavorite(scenario.id) }, enabled = !s.busy, modifier = Modifier.fillMaxWidth()) {
         Text(if (scenario.id in s.favorites) "Убрать из избранного" else "Добавить в избранное")
     }
+    key(scenario.id) { AnatomyIllustrationPanel(scenario.id) }
     val mark = s.marks.find { it.scenarioId == scenario.id }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.attachPhoto(scenario.id, uri)
