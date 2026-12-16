@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.medicalatlascontrol.CatalogUpdateTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T11:47:54.108Z" time="0.043">
+  <properties/>
+  <testcase name="removedSelectionClosesDetailEvenForEmptyCatalog" classname="com.example.medicalatlascontrol.CatalogUpdateTest" time="0.039"/>
+  <testcase name="offlineRefreshNeverEnablesCommands" classname="com.example.medicalatlascontrol.CatalogUpdateTest" time="0.001"/>
+  <testcase name="replacesDetailsAndActiveWithoutLosingLocalEdits" classname="com.example.medicalatlascontrol.CatalogUpdateTest" time="0.001"/>
+  <testcase name="identicalRefreshPreservesConfirmationAndOrder" classname="com.example.medicalatlascontrol.CatalogUpdateTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

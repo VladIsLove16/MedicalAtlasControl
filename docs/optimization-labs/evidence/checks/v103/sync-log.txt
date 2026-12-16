@@ -1,0 +1,19 @@
+--------- beginning of main
+12-16 11:41:04.447  6488 10559 I AtlasHttp: GET status begin
+12-16 11:41:04.566  6488 10559 I AtlasHttp: GET status status=200 elapsedMs=119
+12-16 11:41:04.573  6488 10559 I AtlasHttp: GET status complete bytes=141 elapsedMs=126
+12-16 11:41:04.577  6488 10559 I AtlasHttp: GET scenarios begin
+12-16 11:41:04.592  6488 10559 I AtlasHttp: GET scenarios status=200 elapsedMs=14
+12-16 11:41:04.594  6488 10559 I AtlasHttp: GET scenarios complete bytes=226 elapsedMs=16
+12-16 11:41:06.561  6488 10597 I AtlasHttp: GET scenarios begin
+12-16 11:41:06.572  6488 10597 I AtlasHttp: GET scenarios status=200 elapsedMs=10
+12-16 11:41:06.576  6488 10597 I AtlasHttp: GET scenarios complete bytes=226 elapsedMs=14
+12-16 11:41:06.583  6488 10597 I AtlasSync: Catalog refresh completed
+12-16 11:41:06.612  6488  6556 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=566d8cc9-93c1-49ee-9ef8-e9f336d93fbe, tags={ com.example.medicalatlascontrol.data.CatalogSyncWorker } ]
+12-16 11:41:12.841  6488  6488 D AtlasNavigation: Catalog -> Settings
+12-16 11:41:15.175  6488 10661 I AtlasHttp: GET scenarios begin
+12-16 11:41:15.201  6488 10661 I AtlasHttp: GET scenarios status=200 elapsedMs=25
+12-16 11:41:15.204  6488 10661 I AtlasHttp: GET scenarios complete bytes=363 elapsedMs=28
+12-16 11:41:15.278  6488 10661 I AtlasSync: Catalog refresh completed
+12-16 11:41:15.287  6488  6586 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=be16cf3c-001a-4de0-80a0-27e795a68d15, tags={ com.example.medicalatlascontrol.data.CatalogSyncWorker } ]
+12-16 11:41:18.616  6488  6488 D AtlasNavigation: Settings -> Catalog

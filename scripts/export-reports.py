@@ -12,6 +12,10 @@ from docx.opc.constants import RELATIONSHIP_TYPE as RT
 ROOT = Path(__file__).resolve().parents[1]
 REPORTS = ROOT / "docs" / "reports"
 EVIDENCE = REPORTS / "evidence" / "screenshots"
+REPORT_BRANCH = "develop"
+SECTION_BREAKS = set()
+FIGURE_PAIRS = {"mos-02-catalog.png", "mos-06-picker.png", "interfaces-03-connect.png",
+                "interfaces-03-control.png", "mos-04-rooms.png"}
 FENCE = chr(96) * 3
 
 def font(style, name="Times New Roman", size=14):
@@ -62,12 +66,12 @@ def prose(doc, line, style=None):
     for m in re.finditer(r"\[([^\]]+)\]\(([^)]+)\)|(https?://\S+)", line):
         desc, url, bare = m.groups()
         if bare:
-            url = bare
+            url = bare.rstrip(".,;")
             desc = bare.split("/")[2]
         if not url.startswith("https://"):
             target = (REPORTS/url).resolve()
             kind = "tree" if target.is_dir() else "blob"
-            url = f"https://github.com/VladIsLove16/MedicalAtlasControl/{kind}/develop/" + target.relative_to(ROOT).as_posix()
+            url = f"https://github.com/VladIsLove16/MedicalAtlasControl/{kind}/{REPORT_BRANCH}/" + target.relative_to(ROOT).as_posix()
         p.add_run(clean(line[pos:m.start()]))
         link = OxmlElement("w:hyperlink")
         link.set(qn("r:id"), p.part.relate_to(url, RT.HYPERLINK, is_external=True))
@@ -76,7 +80,7 @@ def prose(doc, line, style=None):
         run.underline = True
         link.append(run._r)
         p._p.append(link)
-        pos = m.end()
+        pos = m.end() - (len(bare)-len(url) if bare else 0)
     p.add_run(clean(line[pos:]))
     if line.startswith(("Таблица ", "Листинг ", "Команды для повторения")):
         p.paragraph_format.keep_with_next = True
@@ -170,7 +174,7 @@ def export(path, out, args, charts):
         m=re.fullmatch(r"\[FIG:([^|]+)\|(.+)\]",s)
         if m:
             name,caption=m.groups(); image=EVIDENCE/name
-            if name in {"mos-02-catalog.png","mos-06-picker.png","interfaces-03-connect.png","interfaces-03-control.png","mos-04-rooms.png"}:
+            if name in FIGURE_PAIRS:
                 j=next((k for k in range(i,len(lines)) if lines[k].strip()),len(lines))
                 other=re.fullmatch(r"\[FIG:([^|]+)\|(.+)\]",lines[j]) if j<len(lines) else None
                 if other and image.exists() and (EVIDENCE/other[1]).exists():
@@ -198,6 +202,11 @@ def export(path, out, args, charts):
                 block.append(lines[i]); i+=1
             rows=[[clean(c.strip()) for c in r.strip("|").split("|")] for r in block if not re.fullmatch(r"[|\-: ]+",r)]
             table=doc.add_table(rows=0,cols=len(rows[0])); table.style="Table Grid"
+            if path.stem=="lab-03" and len(rows[0])>=4:
+                widths = [2.8, 2.8, 3.3, 3.8, 3.8] if len(rows[0])==5 else [3.1, 4.3, 4.4, 4.7]
+                table.autofit=False
+                for col,width in zip(table.columns,widths):
+                    col.width=Cm(width)
             for j,row in enumerate(rows):
                 cells=table.add_row().cells
                 for cell,value in zip(cells,row):
@@ -207,7 +216,8 @@ def export(path, out, args, charts):
                         shade=OxmlElement("w:shd"); shade.set(qn("w:fill"),"E2EFF1")
                         cell._tc.get_or_add_tcPr().append(shade)
                     pp.paragraph_format.line_spacing=1.0; pp.paragraph_format.space_after=Pt(3)
-                    run=pp.add_run(value); run.font.size=Pt(11); run.bold=(j==0)
+                    run=pp.add_run(value); run.font.size=Pt(10 if path.stem=="lab-03" else 11); run.bold=(j==0)
+                    pp.paragraph_format.keep_with_next=(j==0)
                 trPr=table.rows[-1]._tr.get_or_add_trPr()
                 trPr.append(OxmlElement("w:cantSplit"))
                 if j==0: trPr.append(OxmlElement("w:tblHeader"))
@@ -215,7 +225,7 @@ def export(path, out, args, charts):
         if s.startswith("#"):
             n=len(s)-len(s.lstrip("#"))
             p=doc.add_heading(clean(s.lstrip("# ")),level=min(n-1,4))
-            if s.startswith("## Приложение А.") or (
+            if (path.stem, s.partition(" ")[2].partition(" ")[0]) in SECTION_BREAKS or s.startswith("## Приложение А.") or (
                 s=="## Вывод" and path.stem in ("mos-08", "mos-03", "mos-06")
             ):
                 p.paragraph_format.page_break_before=True

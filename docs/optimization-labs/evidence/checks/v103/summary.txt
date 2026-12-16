@@ -1,0 +1,8 @@
+APK bytes: 14019220
+SHA256: 1c3454250ad5377237516c030b7ab6c85ea61c3c91cc818f62078f056bdea961
+res/drawable-nodpi-v4/atlas_aorta.jpg: 406885 bytes
+res/drawable-nodpi-v4/atlas_coronary.jpg: 1438617 bytes
+res/drawable-nodpi-v4/atlas_heart.jpg: 777730 bytes
+testDebugUnitTest: tests, errors, failures, skipped = [54, 0, 0, 0]
+testReleaseUnitTest: tests, errors, failures, skipped = [54, 0, 0, 0]
+OK (13 tests)

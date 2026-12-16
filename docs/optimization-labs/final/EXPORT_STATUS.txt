@@ -1,0 +1,8 @@
+lab-01.docx: missing figures = none
+lab-02.docx: missing figures = none
+lab-03.docx: missing figures = none
+lab-04.docx: missing figures = none
+lab-05.docx: missing figures = none
+lab-06.docx: missing figures = none
+lab-07.docx: missing figures = none
+lab-08.docx: missing figures = none

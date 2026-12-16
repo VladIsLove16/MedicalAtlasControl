@@ -10,8 +10,6 @@
 
 **Год:** 2026
 
-> Рабочий текст отчёта. Фактические результаты и рисунки добавляются после проверки. Группа и направление подготовки требуют подтверждения.
-
 ## Оглавление
 
 1. Цель работы.
@@ -31,7 +29,7 @@
 flowchart LR
  UI["Compose UI"] --> VM["ControlViewModel"]
  VM --> D["ScenarioRules"]
- VM --> DB["Room"]
+ VM <--> DB["Room"]
  VM --> HTTP["AtlasApi"]
  HTTP <--> U["Unity HTTP API"]
  N["NsdManager"] --> VM
@@ -47,12 +45,18 @@ flowchart LR
 | Обнаружение | Поиск станций | network/RoomDiscovery.kt |
 | Данные | Room, локальные фото | data/AtlasDatabase.kt, data/PhotoFiles.kt |
 | Синхронизация | Фоновый Worker | data/CatalogSyncWorker.kt |
+| Медиа | Справочный рисунок и увеличение | ui/AnatomyIllustration.kt |
 | Измерения | Column/LazyColumn | ui/PerformanceScreen.kt |
 Отдельный Android-клиент не является микросервисом. Фактическая архитектура клиент-серверная, распределённая и модульная; Unity предоставляет сетевой API. Независимое развертывание нескольких серверных микросервисов не реализовано и для данного учебного масштаба не требуется. При расширении можно выделить каталог, управление сценариями и телеметрию в отдельные сервисы при наличии обоснования.
 [Схема архитектуры (SVG)](evidence/diagrams/opt-04-architecture.svg)
 
 [FIG:opt-04-architecture.png|Рисунок 1 — Архитектура]
 [FIG:opt-04-modules.png|Рисунок 2 — Основные экраны]
+В демонстрационном режиме на эмуляторе выбран сценарий «Коронарные артерии». Команда запуска изменила состояние пульта. При завершении потребовалось подтверждение. В журнале видны обе принятые команды.
+
+[FIG:opt-04-confirm.png|Рисунок 3 — Подтверждение завершения]
+[FIG:opt-04-finish.png|Рисунок 4 — История демокоманд]
+
 ### 3.1 Исходный код основных модулей
 
 Листинг 1 — модель и правила состояния.
@@ -182,7 +186,28 @@ internal fun illustrationForScenario(id: String): AnatomyIllustration? = when (i
 }
 ```
 
-Ссылки на полные файлы: [Scenario.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/2f29b68c8799db04af2c548183ff7faa9a1e5340/app/src/main/java/com/example/medicalatlascontrol/domain/Scenario.kt); [AtlasApi.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/2f29b68c8799db04af2c548183ff7faa9a1e5340/app/src/main/java/com/example/medicalatlascontrol/network/AtlasApi.kt); [CatalogSyncWorker.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/2f29b68c8799db04af2c548183ff7faa9a1e5340/app/src/main/java/com/example/medicalatlascontrol/data/CatalogSyncWorker.kt); [AnatomyIllustration.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/2f29b68c8799db04af2c548183ff7faa9a1e5340/app/src/main/java/com/example/medicalatlascontrol/ui/AnatomyIllustration.kt); [ControlApp.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/2f29b68c8799db04af2c548183ff7faa9a1e5340/app/src/main/java/com/example/medicalatlascontrol/ui/ControlApp.kt).
+### 3.2 Связь между синхронизацией и экраном
+В версии 1.0.3 после фоновой записи Room возвращала две строки, но пользователь видел одну. В версии 1.0.4 экран получает список и время из одной транзакции. Поток ограничен выбранной станцией. Когда пользователь отключается или переходит в демо, ViewModel отменяет подписку. При изменении данных обновляются также выбранная и активная карточки. Сравнение двух версий приведено в работе № 8.
+
+Листинг 5 — наблюдение за каталогом в ControlViewModel.
+
+```kotlin
+    private fun observeCatalog(key: String) {
+        catalogJob?.cancel()
+        catalogJob = viewModelScope.launch {
+            store.observeCatalog(key).filterNotNull()
+                .map { cache -> cache.meta.updatedAt to cache.rows.map { it.scenario() } }
+                .flowOn(Dispatchers.Default)
+                .collect { (time, items) ->
+                    if (scope == key && !closed) state = state.withCatalog(items, time)
+                }
+        }
+    }
+```
+
+[ControlViewModel.kt](../../app/src/main/java/com/example/medicalatlascontrol/ControlViewModel.kt) и [AtlasDatabase.kt](../../app/src/main/java/com/example/medicalatlascontrol/data/AtlasDatabase.kt) содержат подписку и транзакционный запрос.
+
+Ссылки на полные файлы: [Scenario.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/b00d3045025af20ae3de0b563fb8e1fe830e70bc/app/src/main/java/com/example/medicalatlascontrol/domain/Scenario.kt); [AtlasApi.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/b00d3045025af20ae3de0b563fb8e1fe830e70bc/app/src/main/java/com/example/medicalatlascontrol/network/AtlasApi.kt); [CatalogSyncWorker.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/b00d3045025af20ae3de0b563fb8e1fe830e70bc/app/src/main/java/com/example/medicalatlascontrol/data/CatalogSyncWorker.kt); [AnatomyIllustration.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/b00d3045025af20ae3de0b563fb8e1fe830e70bc/app/src/main/java/com/example/medicalatlascontrol/ui/AnatomyIllustration.kt); [ControlApp.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/b00d3045025af20ae3de0b563fb8e1fe830e70bc/app/src/main/java/com/example/medicalatlascontrol/ui/ControlApp.kt).
 
 ## 4. Выводы
-Модули разделены по ответственности и связаны через ViewModel и сетевой контракт. Клиент-серверное решение не следует ошибочно называть полноценной микросервисной архитектурой.
+Room передаёт обновлённый каталог в ViewModel. После завершения фоновой записи Compose выводит актуальный список без переподключения к станции.

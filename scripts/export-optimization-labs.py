@@ -145,10 +145,24 @@ def main():
     wireframes(path);charts[path.name]=path
     path=generated/"opt-05-media.png"
     media_sheet(path);charts[path.name]=path
+    screens=[EVIDENCE/f"opt-04-{name}.png" for name in ("catalog","remote","journal")]
+    if all(screen.exists() for screen in screens):
+        sheet=Image.new("RGB",(1660,1220),LIGHT)
+        for i,screen in enumerate(screens):
+            with Image.open(screen) as im:
+                sheet.paste(ImageOps.contain(im,(540,1200),Image.Resampling.LANCZOS),(10+i*550,10))
+        path=generated/"opt-04-modules.png"
+        sheet.save(path)
+        charts[path.name]=path
     spec=importlib.util.spec_from_file_location("atlas_report_export",ROOT/"scripts"/"export-reports.py")
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     module.REPORTS=REPORTS
     module.EVIDENCE=EVIDENCE
+    module.REPORT_BRANCH="coursework/optimization-labs"
+    module.SECTION_BREAKS={("lab-03","3.2"), ("lab-03","3.4"), ("lab-04","3.2"), ("lab-08","3.4")}
+    module.FIGURE_PAIRS={"opt-06-coronary.png", "opt-08-v103.png", "opt-06-jpeg.png",
+                         "opt-08-baseline.png", "opt-04-confirm.png", "opt-07-android.png",
+                         "opt-08-periodic.png"}
     results=[]
     for path in sorted(REPORTS.glob("lab-*.md")):
         target,missing=module.export(path,args.out,args,charts)
@@ -157,6 +171,8 @@ def main():
         print(message)
     (args.out/"EXPORT_STATUS.txt").write_text("\n".join(results)+"\n",encoding="utf-8")
     print("Optimization reports exported:",len(results))
+    if len(results)!=8 or any(not row.endswith("= none") for row in results):
+        raise SystemExit("Check the eight sources and EXPORT_STATUS.txt")
 
 if __name__=="__main__":
     main()

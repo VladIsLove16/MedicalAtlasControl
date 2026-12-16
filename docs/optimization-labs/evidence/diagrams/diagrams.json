@@ -377,6 +377,7 @@
       {
         "a": "vm",
         "b": "room",
+        "both": true,
         "from": "right",
         "to": "right",
         "via": [
