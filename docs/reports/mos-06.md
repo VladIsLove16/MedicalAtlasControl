@@ -68,14 +68,14 @@ class PhotoFiles(private val context: Context) {
 ```
 
 ## Проверка и результат
-Пользователь подтвердил, что добавление тестовой фотографии и сохранение после перезапуска работают. Не предоставлены отдельные снимки галереи, повторного запуска и проверки замены/удаления. Для иллюстрации результата использовать только нейтральное тестовое изображение.
+Через OpenDocument выбран тестовый файл Atlas.png размером 15 323 байта с иконкой приложения. После холодного запуска изображение снова появилось в карточке. SHA-256 исходного PNG и копии в scenario-photos совпали. При удалении изображения каталог файлов опустел, а поле photo в Room стало NULL. [Контрольные суммы](evidence/checks/photo.txt) приведены в материалах проверки.
 
 [FIG:mos-06-picker.png|Рисунок 1 — Системный выбор изображения]
 
 [FIG:mos-06-photo.png|Рисунок 2 — Прикреплённое фото в карточке сценария]
 
 ## Вывод
-Реализовано прикрепление фото с сохранением локального файла и ссылки в Room; сохранение после перезапуска подтверждено пользователем.
+Реализовано прикрепление фото с сохранением локального файла и ссылки в Room; после перезапуска приложение прочитало сохранённый файл.
 
 ## Исходный код
 [PhotoFiles.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/7d466a88f83fb0610a7314535a262d5432dc1add/app/src/main/java/com/example/medicalatlascontrol/data/PhotoFiles.kt); [AtlasDatabase.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/7d466a88f83fb0610a7314535a262d5432dc1add/app/src/main/java/com/example/medicalatlascontrol/data/AtlasDatabase.kt); [ControlApp.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/7d466a88f83fb0610a7314535a262d5432dc1add/app/src/main/java/com/example/medicalatlascontrol/ui/ControlApp.kt).

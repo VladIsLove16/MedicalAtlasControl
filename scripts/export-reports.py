@@ -7,6 +7,7 @@ from docx.shared import Cm, Pt, RGBColor
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.enum.style import WD_STYLE_TYPE
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORTS = ROOT / "docs" / "reports"
@@ -52,6 +53,53 @@ def clean(s):
     s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1 (\2)", s)
     return s.replace("**", "").replace(chr(96), "")
 
+def prose(doc, line, style=None):
+    p = doc.add_paragraph(style=style)
+    if style or line.startswith("[") or "https://" in line:
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p.paragraph_format.first_line_indent = Cm(0)
+    pos = 0
+    for m in re.finditer(r"\[([^\]]+)\]\(([^)]+)\)|(https?://\S+)", line):
+        desc, url, bare = m.groups()
+        if bare:
+            url = bare
+            desc = bare.split("/")[2]
+        if not url.startswith("https://"):
+            target = (REPORTS/url).resolve()
+            kind = "tree" if target.is_dir() else "blob"
+            url = f"https://github.com/VladIsLove16/MedicalAtlasControl/{kind}/develop/" + target.relative_to(ROOT).as_posix()
+        p.add_run(clean(line[pos:m.start()]))
+        link = OxmlElement("w:hyperlink")
+        link.set(qn("r:id"), p.part.relate_to(url, RT.HYPERLINK, is_external=True))
+        run = p.add_run(desc)
+        run.font.color.rgb = RGBColor(0,89,100)
+        run.underline = True
+        link.append(run._r)
+        p._p.append(link)
+        pos = m.end()
+    p.add_run(clean(line[pos:]))
+    if line.startswith(("Таблица ", "Листинг ", "Команды для повторения")):
+        p.paragraph_format.keep_with_next = True
+
+def pair(doc, figures):
+    table = doc.add_table(rows=2, cols=2)
+    height = 12 if figures[0][0]=="mos-06-picker.png" else 14
+    table.rows[0].height = Cm(height+0.3)
+    for row in table.rows:
+        row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+    for i, (filename, caption) in enumerate(figures):
+        p = table.cell(0,i).paragraphs[0]
+        p.paragraph_format.first_line_indent = Cm(0)
+        p.paragraph_format.line_spacing = 1
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.keep_with_next = True
+        p.add_run().add_picture(str(EVIDENCE/filename), height=Cm(height))
+        p = table.cell(1,i).paragraphs[0]
+        p.style = "Caption"
+        p.add_run(caption)
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.first_line_indent = Cm(0)
+
 def make_charts(out):
     charts={}
     try:
@@ -74,7 +122,7 @@ def make_charts(out):
             ax.bar_label(bars,fmt="%.2f",padding=2); ax.set_ylabel(ylabel); ax.set_ylim(0,max(vals)*1.22)
         fig.tight_layout(); path=out/"coursework-frames.png"; fig.savefig(path,dpi=180); plt.close(fig); charts[path.name]=path
     except ImportError:
-        print("matplotlib not installed: chart placeholders retained")
+        print("matplotlib not installed: using supplied charts if available")
     return charts
 
 def export(path, out, args, charts):
@@ -87,6 +135,7 @@ def export(path, out, args, charts):
     sec.left_margin=Cm(3); sec.right_margin=Cm(1.5); sec.top_margin=Cm(2); sec.bottom_margin=Cm(2)
     sec.different_first_page_header_footer=True
     normal=doc.styles["Normal"]; font(normal)
+    normal.paragraph_format.widow_control=True
     normal.paragraph_format.line_spacing=1.5; normal.paragraph_format.first_line_indent=Cm(1.25)
     normal.paragraph_format.space_after=Pt(3); normal.paragraph_format.alignment=WD_ALIGN_PARAGRAPH.JUSTIFY
     for i in range(1,10):
@@ -95,16 +144,24 @@ def export(path, out, args, charts):
         st.paragraph_format.space_after=Pt(5); st.paragraph_format.keep_with_next=True
     for name in ("List Bullet","List Number","Caption"):
         st=doc.styles[name]; font(st,size=12 if name=="Caption" else 14)
+        st.paragraph_format.line_spacing=1.1
+    doc.styles["Caption"].paragraph_format.keep_with_next=False
+    doc.styles["Caption"].paragraph_format.keep_together=True
     st=doc.styles.add_style("Listing",WD_STYLE_TYPE.PARAGRAPH); font(st,"Consolas",9)
     st.paragraph_format.line_spacing=1; st.paragraph_format.first_line_indent=Cm(0)
     st.paragraph_format.space_after=Pt(0)
+    st.paragraph_format.alignment=WD_ALIGN_PARAGRAPH.LEFT
     ft=sec.footer.paragraphs[0]; ft.alignment=WD_ALIGN_PARAGRAPH.CENTER
+    ft.paragraph_format.first_line_indent=Cm(0)
     field=OxmlElement("w:fldSimple"); field.set(qn("w:instr"),"PAGE"); ft._p.append(field)
     title(doc,(lines[0][2:],meta("Дисциплина"),meta("Тема")),args)
     i=next(i for i,s in enumerate(lines) if s.startswith("## "))
     missing=[]; incode=False
     while i<len(lines):
         s=lines[i]; i+=1
+        if s == FENCE+"mermaid":
+            i = lines.index(FENCE, i)+1  # the diagram is embedded as a figure
+            continue
         if s.startswith(FENCE):
             incode=not incode; continue
         if incode:
@@ -113,12 +170,20 @@ def export(path, out, args, charts):
         m=re.fullmatch(r"\[FIG:([^|]+)\|(.+)\]",s)
         if m:
             name,caption=m.groups(); image=EVIDENCE/name
-            if not image.exists(): image=charts.get(name,image)
+            if name in {"mos-02-catalog.png","mos-06-picker.png","interfaces-03-connect.png","interfaces-03-control.png","mos-04-rooms.png"}:
+                j=next((k for k in range(i,len(lines)) if lines[k].strip()),len(lines))
+                other=re.fullmatch(r"\[FIG:([^|]+)\|(.+)\]",lines[j]) if j<len(lines) else None
+                if other and image.exists() and (EVIDENCE/other[1]).exists():
+                    pair(doc,[m.groups(),other.groups()])
+                    i=j+1
+                    continue
+            image=charts.get(name,image)
             if image.exists():
                 from PIL import Image
                 with Image.open(image) as im: w,h=im.size
-                width=min(15.7,15.0*w/h)
+                width=min(15.7,14*w/h) if name!="interfaces-04-icon.png" else 4.5
                 p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER
+                p.paragraph_format.line_spacing=1
                 p.paragraph_format.first_line_indent=Cm(0)
                 p.add_run().add_picture(str(image),width=Cm(width))
                 p.paragraph_format.keep_with_next=True
@@ -137,6 +202,10 @@ def export(path, out, args, charts):
                 cells=table.add_row().cells
                 for cell,value in zip(cells,row):
                     pp=cell.paragraphs[0]; pp.paragraph_format.first_line_indent=Cm(0)
+                    pp.alignment=WD_ALIGN_PARAGRAPH.LEFT
+                    if j==0:
+                        shade=OxmlElement("w:shd"); shade.set(qn("w:fill"),"E2EFF1")
+                        cell._tc.get_or_add_tcPr().append(shade)
                     pp.paragraph_format.line_spacing=1.0; pp.paragraph_format.space_after=Pt(3)
                     run=pp.add_run(value); run.font.size=Pt(11); run.bold=(j==0)
                 trPr=table.rows[-1]._tr.get_or_add_trPr()
@@ -144,10 +213,16 @@ def export(path, out, args, charts):
                 if j==0: trPr.append(OxmlElement("w:tblHeader"))
             continue
         if s.startswith("#"):
-            n=len(s)-len(s.lstrip("#")); doc.add_heading(clean(s.lstrip("# ")),level=min(n-1,4)); continue
+            n=len(s)-len(s.lstrip("#"))
+            p=doc.add_heading(clean(s.lstrip("# ")),level=min(n-1,4))
+            if s.startswith("## Приложение А.") or (
+                s=="## Вывод" and path.stem in ("mos-08", "mos-03", "mos-06")
+            ):
+                p.paragraph_format.page_break_before=True
+            continue
         if s.startswith("- "):
-            doc.add_paragraph(clean(s[2:]),style="List Bullet"); continue
-        doc.add_paragraph(clean(s))
+            prose(doc,s[2:],"List Bullet"); continue
+        prose(doc,s)
     target=out/(path.stem+".docx"); doc.save(target)
     return target,missing
 

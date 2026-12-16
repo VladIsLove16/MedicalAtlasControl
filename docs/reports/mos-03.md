@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
 }
 ```
 
-## Анализ наблюдений 15.12.2026
+## Анализ наблюдений 15–16 декабря 2026 г.
 | Сценарий | Наблюдавшаяся последовательность |
 | --- | --- |
 | Запуск нового процесса | onCreate → onStart → onResume |
@@ -71,14 +71,14 @@ class MainActivity : ComponentActivity() {
 
 При повороте в наблюдаемой серии onPause зарегистрирован в 17:17:40.233, onResume — в 17:17:40.650; разность составляет 417 мс. Это интервал между логами, не измерение фактического появления изображения. Точная последовательность сохранения состояния зависит от версии ОС и ситуации.
 
-При навигации к карточке и обратно в одноактивностной архитектуре ожидается отсутствие пересоздания Activity; отдельная выгрузка AtlasNavigation одновременно с AtlasLifecycle не представлена. Для её проверки использовать фильтр `tag:AtlasLifecycle | tag:AtlasNavigation`.
+16 декабря в одном процессе (PID 15213) журнал AtlasNavigation зафиксировал переходы с пульта в каталог, из каталога в настройки и обратно. Между переходами в 09:25–09:27 UTC нет событий onDestroy и onCreate. При открытии системного диалога выбора файла появились onPause и onStop, при возврате — onRestart, onStart и onResume. Фрагмент Logcat сохранён в [протоколе навигации](evidence/checks/navigation.txt).
 
 [FIG:mos-03-lifecycle.png|Рисунок 1 — Logcat при сворачивании и возврате]
 
 [FIG:mos-03-rotation.png|Рисунок 2 — Logcat при изменении ориентации]
 
 ## Вывод
-Логирование подтвердило повторное использование Activity при возврате из фона и пересоздание при повороте. Навигация Compose отделена от жизненного цикла Activity; отдельный сценарий навигации требует фиксации.
+Логирование подтвердило повторное использование Activity при возврате из фона и пересоздание при повороте. Переходы между проверенными экранами Compose не привели к пересозданию Activity.
 
 ## Исходный код
 [MainActivity.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/7d466a88f83fb0610a7314535a262d5432dc1add/app/src/main/java/com/example/medicalatlascontrol/MainActivity.kt); [ControlViewModel.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/7d466a88f83fb0610a7314535a262d5432dc1add/app/src/main/java/com/example/medicalatlascontrol/ControlViewModel.kt).
