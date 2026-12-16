@@ -70,7 +70,7 @@ fun allowed(state: RunState, scenario: Scenario?, connected: Boolean,
 [FIG:interfaces-03-journal.png|Рисунок 4 — Журнал]
 
 ## Вывод
-Прототип перенесён в работающее Android-приложение; реализованы нативные экраны, состояние, локальные данные и управление учебным стендом. Финальные снимки должны соответствовать версии 1.0.2 (3).
+Прототип перенесён в работающее Android-приложение; реализованы нативные экраны, состояние, локальные данные и управление учебным стендом. Имеющиеся иллюстрации подключения и каталога относятся к более ранним версиям; для окончательной сдачи заменить их снимками версии 1.0.2 (3).
 
 ## Исходный код
 [MainActivity.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/7d466a88f83fb0610a7314535a262d5432dc1add/app/src/main/java/com/example/medicalatlascontrol/MainActivity.kt); [ControlApp.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/7d466a88f83fb0610a7314535a262d5432dc1add/app/src/main/java/com/example/medicalatlascontrol/ui/ControlApp.kt); [ControlViewModel.kt](https://github.com/VladIsLove16/MedicalAtlasControl/blob/7d466a88f83fb0610a7314535a262d5432dc1add/app/src/main/java/com/example/medicalatlascontrol/ControlViewModel.kt).
