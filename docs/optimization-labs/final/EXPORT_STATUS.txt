@@ -7,4 +7,4 @@ lab-06.docx: missing figures = none
 lab-07.docx: missing figures = none
 lab-08.docx: missing figures = none
 
-2026-12-18: Final DOCX updated, student name/group/date completed. Lab 08 includes Redmi Note 9 Pro results. Direction and signatures are blank. LibreOffice render checked; Microsoft Word not checked.
+2026-12-18: Final DOCX updated, student name/group/date completed. Lab 08 includes Redmi Note 9 Pro results. Direction: Мобильные технологии. Signatures are blank. LibreOffice render checked; Microsoft Word not checked.
