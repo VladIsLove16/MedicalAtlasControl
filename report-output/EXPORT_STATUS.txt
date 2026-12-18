@@ -11,3 +11,5 @@ mos-05.docx: missing figures = none
 mos-06.docx: missing figures = none
 mos-07.docx: missing figures = none
 mos-08.docx: missing figures = none
+
+2026-12-18: Student name/group/date completed in all 13 DOCX. Direction and signatures are blank. The 8 optimization DOCX are in docs/optimization-labs/final/; total 21. See README.md.
